@@ -640,6 +640,44 @@ any nonempty group of attempted retries to contain a real success and
 accounts for every live cell. The same initial-value criterion and the
 same repair work for this stronger test.
 
+### What must a reviewer return to a client with indirect status slots?
+
+The [claim client](CSL/CommandClaim.lean) has three ports. A one-use
+claim is named by `*q`, the registered ledger is at `r`, and `*d`
+names a reusable status slot. Initially each claim owns its cell.
+The set of possible claims can occupy every address except the
+reserved descriptor. The proof exhibits an admissible installation
+of this whole group and rules out every uniform choice of slot.
+
+```text
+if *q == r then *q := true
+           else (free(*q); *q := false)
+**d := unit
+issue and publish through *d
+release the receipt and log the result of a possible retry
+```
+
+The [actual suffix](CSL/CommandReceiptRoute.lean) re-reads the address
+in `d` at each write. It guarantees a successful retry whenever a
+retry occurred **at that destination**. [Input sum](CSL/CommandSlices.lean)
+is applied after review, to exactly the destinations of returned
+decisions. A destination with pending requests only may disappear.
+
+The [standalone requirement](CSL/CommandLogRequirement.lean) is
+safety, group progress and the following complete return layout.
+A rejection owns just the false bit at `q`. An approval owns the
+true bit at `q` and a cell at `r` with **any** contents. Both outcomes
+need not occur. For distinct `q` and `r`, assume each admissible input
+has a finite set of names covering these ports, the library ports,
+all heap keys and all stored references, excluding `d`. The set can
+vary per input. Then this requirement, the installed conditional
+guarantee and [just cleaning up](CSL/CommandLogFootprint.lean)
+to the three specified cells are equivalent. [Recovering the upper
+bound](CSL/CommandBefore.lean) permits a different placement per input
+and uses a single joint progress argument. A [dangling name](CSL/CommandLogPrivate.lean)
+for `d` in the input can break the converse even for a one-port
+library which never reads through that name.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

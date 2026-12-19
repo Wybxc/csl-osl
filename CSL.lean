@@ -101,6 +101,13 @@ import CSL.CommandReceiptReset
 import CSL.CommandReceiptRepair
 import CSL.CommandReceiptLog
 import CSL.CommandReceiptEvidence
+import CSL.CommandSlices
+import CSL.CommandBefore
+import CSL.CommandReceiptRoute
+import CSL.CommandLogFootprint
+import CSL.CommandLogRequirement
+import CSL.CommandClaim
+import CSL.CommandLogPrivate
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

@@ -1533,3 +1533,26 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.log_repaired
 #print axioms CSL.Cmd.Settlement.log_iff
 #print axioms CSL.Cmd.Settlement.logged_clients
+
+#print axioms CSL.Cmd.slices
+#print axioms CSL.Cmd.descriptor_slices
+#print axioms CSL.Cmd.before_upper
+#print axioms CSL.Cmd.Source.recover_upper
+#print axioms CSL.Cmd.Settlement.decision_releasable
+#print axioms CSL.Cmd.Settlement.log_decisions
+#print axioms CSL.Cmd.Settlement.logTo_source
+#print axioms CSL.Cmd.Settlement.logTo_agrees
+#print axioms CSL.Cmd.Settlement.routed_log
+#print axioms CSL.Cmd.Settlement.routed_log_source
+#print axioms CSL.Cmd.Settlement.status_room
+#print axioms CSL.Cmd.Settlement.logs_clean
+#print axioms CSL.Cmd.Settlement.log_needs
+#print axioms CSL.Cmd.Settlement.routed_required
+#print axioms CSL.Cmd.Settlement.routed_iff
+#print axioms CSL.Cmd.Settlement.matchLedger_source
+#print axioms CSL.Cmd.Settlement.claim_client_source
+#print axioms CSL.Cmd.Settlement.match_ledger
+#print axioms CSL.Cmd.Settlement.claim_client
+#print axioms CSL.Cmd.Settlement.changing_slots
+#print axioms CSL.Cmd.Settlement.dangling_log_source
+#print axioms CSL.Cmd.Settlement.dangling_log
