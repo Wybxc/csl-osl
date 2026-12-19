@@ -82,11 +82,14 @@ theorem restrict_sub (X : Collect Loc) (s : Cap Loc) : SubRuns (restrict X s) X 
 theorem sub_spread (h : Sees X r) (sub : r ≤ s) : SubRuns X (spread s) :=
   fun _ x hx => ⟨x,sub (seen h hx),rfl⟩
 
-theorem exits_mono (sub : SubRuns X Y) (hr : Sees (extend c X) r)
-    (hs : Sees (extend c Y) s) : r ≤ s := by
+theorem Below.exits (le : Below c k) (sub : SubRuns X Y) (hr : Sees (extend c X) r)
+    (hs : Sees (extend k Y) s) : r ≤ s := by
   intro y hy
   obtain ⟨a,x,hx,u⟩ := (exit_iff hr y).mp hy
-  exact (exit_iff hs y).mpr ⟨a,x,sub hx,u⟩
+  exact (exit_iff hs y).mpr ⟨a,x,sub hx,le x a _ u⟩
+
+theorem exits_mono (sub : SubRuns X Y) (hr : Sees (extend c X) r)
+    (hs : Sees (extend c Y) s) : r ≤ s := (Below.refl c).exits sub hr hs
 
 theorem Triple.run (t : Triple P c Q) (h : Sees X r) (p : P r) :
     ∃ s, Sees (extend c X) s ∧ Q s := t X ⟨r,h,p⟩

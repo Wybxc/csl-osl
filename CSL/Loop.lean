@@ -10,7 +10,6 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
   {b : Value Loc → Bool} {c k l : Comp Loc} {P : Ctx Loc} {p : Value Loc → HProp Loc}
 
-def Below (c k : Comp Loc) := ∀ x a z, c x a z → k x a z
 def turn (b : Value Loc → Bool) (c k : Comp Loc) := branch b (c ;; k) (ret id)
 def approx (b : Value Loc → Bool) (c : Comp Loc) : Nat → Comp Loc
   | 0 => bottom
@@ -28,12 +27,7 @@ theorem turn_mono (b : Value Loc → Bool) (c : Comp Loc) (h : Below k l) :
   intro x a z
   cases e : b x.1
   · rw [turn_done e,turn_done e]; exact id
-  · rw [turn_step e,turn_step e]
-    intro u
-    apply (Outcome.bind_mem (c x a) (fun y => l y a) z).mpr
-    rcases (Outcome.bind_mem (c x a) (fun y => k y a) z).mp u with bad|⟨y,v,w⟩
-    · exact .inl bad
-    · exact .inr ⟨y,v,h y a z w⟩
+  · rw [turn_step e,turn_step e]; exact (Below.refl c).seq h x a z
 
 theorem turn_union [Nonempty I] (b : Value Loc → Bool) (c : Comp Loc) (ks : I → Comp Loc) :
     turn b c (choice ks) = choice (fun i => turn b c (ks i)) := by

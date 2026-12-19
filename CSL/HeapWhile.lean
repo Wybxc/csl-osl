@@ -7,13 +7,6 @@ namespace CSL.HeapLang.Raw
 noncomputable section
 variable {Loc I : Type} [InfiniteLoc Loc] {f g k : Comp Loc}
 
-private theorem seq_mono (f : Comp Loc) (h : Below g k) : Below (f ;; g) (f ;; k) := by
-  intro x a z u
-  apply (Outcome.bind_mem (f x a) (fun y => k y a) z).mpr
-  rcases (Outcome.bind_mem (f x a) (fun y => g y a) z).mp u with bad | ⟨y,p,q⟩
-  · exact .inl bad
-  · exact .inr ⟨y,p,h y a z q⟩
-
 theorem seq_choice [Nonempty I] (f : Comp Loc) (ks : I → Comp Loc) :
     f ;; choice ks = choice (fun i => f ;; ks i) := by
   funext x a z; apply propext
@@ -47,11 +40,11 @@ def whileStep (test body : Expr Loc) (k : Comp Loc) : Comp Loc :=
 
 theorem whileStep_mono (test body : Expr Loc) (h : Below g k) :
     Below (whileStep test body g) (whileStep test body k) := by
-  apply seq_mono
+  apply (Below.refl _).seq
   intro x a z
   cases e : isTrue x.1
   · rw [branch_false e,branch_false e]; exact id
-  · rw [branch_true e,branch_true e]; exact seq_mono _ h x a z
+  · rw [branch_true e,branch_true e]; exact (Below.refl _).seq h x a z
 
 theorem whileStep_union [Nonempty I] (test body : Expr Loc) (ks : I → Comp Loc) :
     whileStep test body (choice ks) = choice (fun i => whileStep test body (ks i)) := by
@@ -106,7 +99,7 @@ theorem while_least (test body : Expr Loc) (pre : Below (whileStep test body k) 
         intro x a z h
         rcases (Outcome.bind_mem (fs 0 x a) (fun t => exit t a) z).mp h with
           ⟨_,bad⟩|⟨_,bad,_⟩ <;> exact bad.elim
-      exact fun x a z p => pre x a z (seq_mono test.run u x a z p)
+      exact fun x a z p => pre x a z ((Below.refl test.run).seq u x a z p)
     | succ n ih =>
       change Below ((test.run ;; turn isTrue (body.run ;; test.run) (fs n)) ;;
         onFalse (constVal Value.unit)) k

@@ -15,6 +15,20 @@ theorem tight_atom (φ : Value Loc → HProp Loc) : Tight (Atom φ) := by
   intro s t h g _
   exact Group.ext fun x => (h x).trans (g x).symm
 
+/-- A lower implementation already delivers a tight contract. Extra
+behaviors are harmless when an upper implementation stays in its upper
+closure. This is Bounds with the same precondition on both sides. -/
+theorem Triple.between {f g : Comp Loc} (lo : Triple P f Q) (hi : Triple P g (Upper Q))
+    (down : Below f c) (up : Below c g) (tight : Tight Q) :
+    Triple P c Q := by
+  apply (hi.bounds_of_below lo up down).consequence
+  · exact fun r h => ⟨⟨r,Group.incl_refl _,h⟩,r,Group.incl_refl _,h⟩
+  · rintro r ⟨⟨_,le,s,k,hs⟩,u,m,hu⟩
+    have sub := Group.incl_trans le k
+    have eq := tight hu hs (Group.incl_trans m sub)
+    subst s
+    exact (Group.eq_of_incl m sub) ▸ hu
+
 /-- Every selected nonempty set of backgrounds has a complete projected
 result satisfying Q. In particular all columns share one explanation. -/
 structure Columns (Q : Ctx Loc) (T : Group (Heap Loc)) (Z : Table Loc)

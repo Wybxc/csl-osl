@@ -47,6 +47,12 @@ abbrev Collect (Loc : Type) [InfiniteLoc Loc] := ReaderT (Allocator Loc) Outcome
 abbrev Comp (Loc : Type) [InfiniteLoc Loc] := Row Loc → Collect Loc
 variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
 
+/-- Inclusion of complete outcomes, including faults, at fixed inputs
+and policies. It is also the order used for loop approximations. -/
+def Below (c k : Comp Loc) := ∀ x a z, c x a z → k x a z
+
+theorem Below.refl (c : Comp Loc) : Below c c := fun _ _ _ => id
+
 def observe (X : Collect Loc) : Outcome (Row Loc) := fun z => ∃ a, X a z
 
 def extend (c : Comp Loc) (X : Collect Loc) : Collect Loc := X >>= c
@@ -59,6 +65,14 @@ theorem extend_seq (c k : Comp Loc) (X : Collect Loc) :
     extend (c ;; k) X = extend k (extend c X) := (bind_assoc ..).symm
 theorem seq_assoc (c k l : Comp Loc) : (c ;; k) ;; l = c ;; (k ;; l) :=
   funext fun x => (extend_seq k l (c x)).symm
+
+theorem Below.seq {f g c k : Comp Loc} (h : Below f g) (l : Below c k) :
+    Below (f ;; c) (g ;; k) := by
+  intro x a z u
+  apply (Outcome.bind_mem (g x a) (fun y => k y a) z).mpr
+  rcases (Outcome.bind_mem (f x a) (fun y => c y a) z).mp u with ⟨e,m⟩|⟨y,p,q⟩
+  · exact .inl ⟨e,h x a _ m⟩
+  · exact .inr ⟨y,h x a _ p,l y a z q⟩
 
 def bottom : Comp Loc := fun _ _ _ => False
 def ret (e : Value Loc → Value Loc) : Comp Loc := fun x => pure (e x.1, x.2)

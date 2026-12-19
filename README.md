@@ -118,6 +118,33 @@ show why one marker content can miss a failure and why groups with no
 shared vacancy have to be treated separately. The characterizations
 quantify over groups and contracts, with no decision procedure assumed.
 
+[The cache example](CSL/RefreshCases.lean) separates the two levels.
+The client either reads its old Boolean or attempts a refresh, stores
+the result and reads it back. A reuse test as supplier can change the
+complete outcome for **each** old bit. Taken together the two cache
+hits already guarantee both possible consistent exits. The exact group
+frames independently, while its upper closure does not.
+
+## Inferring a contract for optional work
+
+[Bounds](CSL/Rules.lean) allows implementations ordered by inclusion of
+complete outcomes as well as larger and smaller input groups. A smaller
+implementation can supply progress. A larger one must account for all
+faults. For [cache refresh](CSL/Refresh.lean) the library need only be
+safe and return a Boolean with an empty heap whenever it returns. A
+permanently blocked library qualifies. Adding a false reply to the
+library **in the proof** expresses this as an ordinary triple.
+
+[The converse](CSL/RefreshContract.lean) recovers the same library
+contract from the client at one fixed cell and one old bit. Every
+[particular outcome](CSL/Lift.lean), including a fault, can be repeated
+away from finitely many locations. [Renaming](CSL/Reflection.lean)
+then moves a spare cell to the chosen location. This uses the public
+library interface and a data-only input. [Boundary cases](CSL/ReflectionCases.lean)
+show the effect of supplying the cell's address or testing for that name,
+and why checking the allocator offering all free locations alone cannot
+establish progress.
+
 ## Uniform progress
 
 For a **fixed input row**, if each policy has a finite successful run

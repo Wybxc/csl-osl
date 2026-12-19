@@ -78,21 +78,27 @@ theorem Triple.plus (t : Triple P c Q) (u : Triple W c D) :
   · exact u
   · exact t
 
-/-- The actual run is sandwiched between an inverse image of a live
-subgroup and a safety certificate for a larger group. -/
-theorem Triple.bounds (t : Triple P c Q) (u : Triple W c D) :
+/-- The two bounds can vary both the visible input and the program.
+The larger computation checks faults. The smaller supplies progress. -/
+theorem Triple.bounds_of_below {k l : Comp Loc} (t : Triple P k Q) (u : Triple W l D)
+    (up : Below c k) (down : Below l c) :
     Triple (Both (Upper P) (Lower W)) c (Both (Upper Q) (Lower D)) := by
   rintro X ⟨r,h,⟨big,b,p⟩,small,d,w⟩
   obtain ⟨hi,k,q⟩ := t.run (spread_sees big) p
   obtain ⟨lo,g,z⟩ := u.run (restrict_sees h d) w
-  have safe := safe_extend (c := c) h (fun _ _ hx => step_safe k (sub_spread h b hx))
+  have safe := safe_extend (c := c) h
+    (fun _ _ hx bad => step_safe k (sub_spread h b hx) (up _ _ _ bad))
   have live : ∃ y, observe (extend c X) (some y) := by
     obtain ⟨y,hy⟩ := lo.live
     obtain ⟨a,x,hx,v⟩ := (exit_iff g _).mp hy
-    exact ⟨y,a,step.mpr ⟨x,restrict_sub _ _ hx,v⟩⟩
+    exact ⟨y,a,step.mpr ⟨x,restrict_sub _ _ hx,down x a _ v⟩⟩
   let out : Cap Loc := ⟨_,live⟩
   have o : Sees (extend c X) out := ⟨safe,fun _ => Iff.rfl⟩
-  exact ⟨_,o,⟨hi,exits_mono (sub_spread h b) o k,q⟩,lo,exits_mono (restrict_sub _ _) g o,z⟩
+  exact ⟨_,o,⟨hi,up.exits (sub_spread h b) o k,q⟩,lo,down.exits (restrict_sub _ _) g o,z⟩
+
+theorem Triple.bounds (t : Triple P c Q) (u : Triple W c D) :
+    Triple (Both (Upper P) (Lower W)) c (Both (Upper Q) (Lower D)) :=
+  t.bounds_of_below u (Below.refl _) (Below.refl _)
 
 theorem Triple.focus (t : Triple P c Q) (u : Triple W c D) :
     Triple (Both P (Lower W)) c (Both Q (Lower D)) := by

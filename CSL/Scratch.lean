@@ -14,6 +14,26 @@ theorem seq_single (k : Comp Loc) (e : ∀ z, c x a z ↔ z = some y) (z) :
   change (c x a >>= fun w => k w a) z ↔ _
   simp only [Outcome.bind_mem,e,reduceCtorEq,and_false,false_or,Option.some.injEq,exists_eq_left]
 
+/-- A raw calculation shared by the two public pointer clients.
+The response function only describes the denotation of the last step. -/
+theorem alloc_free_eval (init : Value Loc) (reply : Value Loc → Value Loc)
+    (x : Row Loc) (a : Allocator Loc) (z) :
+    (alloc init ;; input fun q => free q ;; constVal (reply q)) x a z ↔
+      ∃ q, a.offers x.2 q ∧ z = some (reply (.loc q),x.2) := by
+  have pop (q) (m : a.offers x.2 q) (y) :
+      CSL.free (.loc q) (.loc q,x.2.put q (some init)) a y ↔ y = some (.unit,x.2) := by
+    rw [CSL.free,access_hit (Heap.get_put ..)]
+    simp [Heap.put_same (a.clear m)]
+  rw [seq,extend_apply,Outcome.bind_mem]
+  constructor
+  · rintro (⟨_,_,_,bad⟩|⟨_,⟨q,u,e⟩,t⟩)
+    · contradiction
+    · cases Option.some.inj e
+      exact ⟨q,u,(seq_single (constVal (reply (.loc q))) (pop q u) _).mp t⟩
+  · rintro ⟨q,u,t⟩
+    refine .inr ⟨_,⟨q,u,rfl⟩,?_⟩
+    exact (seq_single (constVal (reply (.loc q))) (pop q u) _).mpr t
+
 namespace Scratch
 def finish (p : Value Loc) (reply : Value Loc → Value Loc → Value Loc) : Comp Loc :=
   input fun w => free p ;; constVal (reply p w)

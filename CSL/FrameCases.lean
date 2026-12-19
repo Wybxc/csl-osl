@@ -18,19 +18,7 @@ theorem eval (p : Value Loc) (x : Row Loc) (a : Allocator Loc) (z) :
   change (Raw.letIn (Raw.ref (Raw.val .unit)) fun q =>
     Raw.letIn (Raw.release (Raw.val q)) fun _ => Raw.equal (Raw.val q) (Raw.val p)).run x a z ↔ _
   simp only [Raw.equal,Raw.binary_val,Raw.let_run,Raw.ref_val,Raw.free_val]
-  rw [seq,extend_apply,Outcome.bind_mem]
-  have pop (q) (e : a.offers x.2 q) (y) :
-      CSL.free (.loc q) (.loc q,x.2.put q (some .unit)) a y ↔ y = some (.unit,x.2) := by
-    rw [CSL.free,access_hit (Heap.get_put ..)]
-    simp [Heap.put_same (a.clear e)]
-  constructor
-  · rintro (⟨_,_,_,bad⟩|⟨_,⟨q,u,e⟩,t⟩)
-    · contradiction
-    · cases Option.some.inj e
-      exact ⟨q,u,(seq_single _ (pop q u) _).mp t⟩
-  · rintro ⟨q,u,t⟩
-    refine .inr ⟨_,⟨q,u,rfl⟩,?_⟩
-    exact (seq_single _ (pop q u) _).mpr t
+  exact alloc_free_eval .unit (fun q => .bool (decide (q = p))) x a z
 
 /-- Agreement with the earlier scratch-cell example, including all
 nondeterministic outcomes. The extra write and read were redundant. -/
