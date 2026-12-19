@@ -74,5 +74,22 @@ theorem Triple.progress {x : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
   obtain ⟨y,hy⟩ := s.live
   exact ⟨y,(h.mem y).mpr hy⟩
 
+/-- A singleton lower bound at a singleton input keeps both the
+specified witness and the fault check. Other normal rows are allowed. -/
+theorem lower_point_iff {x y : Row Loc} :
+    Triple (AtRow x) c (Lower (AtRow y)) ↔ ∀ a, ¬ c x a none ∧ c x a (some y) := by
+  constructor
+  · intro t a
+    obtain ⟨s,g,w⟩ := t.test a x (fun _ => Iff.rfl)
+    exact ⟨g.1,(g.mem _).mpr (lower_atRow.mp w)⟩
+  · rintro u X ⟨r,e,h⟩
+    obtain ⟨a,g⟩ := origin e ((h x).mpr rfl)
+    have w : observe (extend c X) (some y) := ⟨a,step.mpr ⟨x,g,(u a).2⟩⟩
+    refine ⟨⟨fun p => observe (extend c X) (some p),y,w⟩,⟨safe_extend e ?_,fun _ => Iff.rfl⟩,
+      lower_atRow.mpr w⟩
+    intro b z m
+    have eq : z = x := (h z).mp (seen e m)
+    exact eq.symm ▸ (u b).1
+
 end
 end CSL

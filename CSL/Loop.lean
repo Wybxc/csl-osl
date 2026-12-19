@@ -104,6 +104,42 @@ theorem loop_step {x : Row Loc} (e : b x.1 = true) (a : Allocator Loc) (y : Row 
     (congrFun (loop_eq b c) x).trans (turn_step e)
   rw [eq]; exact seq_normal
 
+/-- Group two iterations into one body. The intermediate guard is
+essential. Equality includes faults, empty outcomes, and every allocator. -/
+theorem loop_pair (b : Value Loc → Bool) (c : Comp Loc) :
+    loop b (c ;; branch b c (ret id)) = loop b c := by
+  let d := c ;; branch b c (ret id)
+  have stop (g : Comp Loc) (x : Row Loc) (off : b x.1 = false) : loop b g x = pure x := by
+    rw [loop_eq,turn_done off]
+  have pair (g : Comp Loc) (h : ∀ x : Row Loc, b x.1 = false → g x = pure x) :
+      turn b d g = turn b c (turn b c g) := by
+    have tail : branch b c (ret id) ;; g = turn b c g := by
+      funext x
+      cases e : b x.1
+      · rw [turn_done e,seq,branch_false e]
+        change (pure x >>= g) = pure x
+        rw [pure_bind,h x e]
+      · rw [turn_step e,seq,branch_true e]; rfl
+    change branch b ((c ;; branch b c (ret id)) ;; g) (ret id) =
+      branch b (c ;; turn b c g) (ret id)
+    rw [seq_assoc,tail]
+  have small : Below (loop b d) (loop b c) := by
+    apply loop_least
+    rw [pair _ (stop c),← loop_eq b c,← loop_eq b c]
+    exact fun _ _ _ => id
+  have fix : loop b d = turn b c (turn b c (loop b d)) :=
+    (loop_eq b d).trans (pair _ (stop d))
+  have le : Below (loop b d) (turn b c (loop b d)) := by
+    apply loop_least
+    rw [pair _ (fun _ e => turn_done e),← fix]
+    exact fun _ _ _ => id
+  have large : Below (loop b c) (loop b d) := by
+    apply loop_least
+    have t := turn_mono b c le
+    rw [← fix] at t
+    exact t
+  funext x a z; exact propext ⟨small x a z,large x a z⟩
+
 /-- The invariant is a safety obligation. It need not prove body progress. -/
 def Preserves (p : Value Loc → HProp Loc) (b : Value Loc → Bool) (c : Comp Loc) :=
   ∀ x, row p x → b x.1 = true → ∀ a z, c x a z → ∃ y, z = some y ∧ row p y
@@ -125,6 +161,19 @@ theorem preserves_iff_skip :
   · intro ub x hx e
     exact ub (r := Group.one x) (upper_atom.mpr (by rintro _ rfl; exact ⟨hx,e⟩))
       (x := x) rfl
+
+theorem Preserves.pair (h : Preserves p b c) :
+    Preserves p b (c ;; branch b c (ret id)) := by
+  intro x hx on' a z u
+  rcases (Outcome.bind_mem (c x a) (fun y => branch b c (ret id) y a) z).mp u with
+    ⟨_,bad⟩ | ⟨y,k,t⟩
+  · obtain ⟨_,e,_⟩ := h x hx on' a none bad
+    contradiction
+  · obtain ⟨w,g,m⟩ := h x hx on' a _ k
+    cases Option.some.inj g
+    cases e : b y.1
+    · rw [branch_false e] at t; exact ⟨y,t,m⟩
+    · rw [branch_true e] at t; exact h y m e a z t
 
 def exitTest (p : Value Loc → HProp Loc) (b : Value Loc → Bool) : Value Loc → HProp Loc :=
   fun v h => p v h ∧ b v = false
@@ -229,6 +278,23 @@ theorem Triple.while_descent {lt : I → I → Prop} (wf : WellFounded lt)
   rcases start hr with hit|⟨i,w⟩
   · exact stop h hit
   · exact smaller i h w
+
+
+/-- A sufficient two-call contract. The answer just after the first
+call need not have any public description giving progress on its own. -/
+theorem Triple.while_two {W : Ctx Loc} (init : P ⊢ᶜ Upper (Atom p))
+    (keep : Triple (Upper (Atom fun v h => p v h ∧ b v = true))
+      (CSL.either c (CSL.ret id)) (Upper (Atom p)))
+    (start : P ⊢ᶜ fun r => Lower (Upper (Atom (guardAt b false))) r ∨ Lower W r)
+    (move : Triple (Both W (Upper (Atom (guardAt b true))))
+      (c ;; CSL.branch b c (CSL.ret id)) (Lower (Upper (Atom (guardAt b false))))) :
+    Triple P (loop b c) (Upper (Atom (exitTest p b))) := by
+  rw [← loop_pair]
+  apply Triple.while_descent Nat.lt_wfRel.wf (fun _ => W) init
+    (preserves_iff_skip.mp (preserves_iff_skip.mpr keep).pair)
+  · intro r m
+    exact (start m).imp_right (fun u => ⟨0,u⟩)
+  · exact fun _ => move.weaken fun _ h => Or.inl h
 
 end
 end CSL

@@ -106,9 +106,18 @@ with its least fixed point proof.
 | Can a ledger use different receipt services? | [Lexical client and contract](CSL/Receipt.lean), [implementations](CSL/ReceiptCases.lean) |
 | Which decision sets survive numbering collisions? | [Numbering](CSL/Numbering.lean), [partial keys and copying](CSL/NumberingCases.lean) |
 | How does unbounded external input differ from internal choice? | [Polling contracts](CSL/Queue.lean), [exact bounds](CSL/QueueCases.lean) |
+| Can one-call contracts determine retry progress? | [Two attempts, a surface loop and the ledger](CSL/Retry.lean), [grouping iterations](CSL/Loop.lean) |
 | When can a disabled lane lack a ledger? | [Filters](CSL/GateCases.lean), [relay](CSL/Relay.lean), [two stacks](CSL/RelayCases.lean) |
 | What does a retained pointer reveal after release? | [Lifetime](CSL/Lifecycle.lean), [common and independent frames](CSL/FrameCases.lean) |
 | Can identical one-call theories fail to support replacement? | [Intermediate assertions](CSL/Cut.lean), [reuse test](CSL/Requery.lean), [policy pairs](CSL/PolicyPairs.lean) |
+
+In [the retry client](CSL/Retry.lean), the first call receives unit and
+a retry receives false. Each normal answer is Boolean and restores the
+empty heap. Under this safety condition, a positive answer reachable in
+at most two calls is necessary and sufficient for the loop's progress.
+One library reverses the question after a miss. Another repeats it.
+Their complete one-call triple theories agree, although the latter can
+stall. Neither a time bound on every run nor fairness is assumed.
 
 The earlier model permitted numeric observations of locations.
 Those implementations have been retired. Receipt numbers now come from

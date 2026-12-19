@@ -142,5 +142,36 @@ theorem while_approximants (test body : Expr Loc) (fs : Nat → Comp Loc)
     funext x a z; apply propext
     exact ⟨le x a z,by rintro ⟨n,h⟩; exact ge n x a z h⟩
 
+
+/-- If every completed continuation returns to the initial heap,
+a single test and guarded body capture the entire least fixed point.
+The first test may have several answers or fault. A failing body still
+contributes its fault, and the false test keeps its own output heap. -/
+theorem while_restored (test body : Expr Loc) (x : Row Loc) (a : Allocator Loc)
+    (back : ∀ y, test.run x a (some y) → isTrue y.1 = true →
+      ∀ w, body.run y a (some w) → w.2 = x.2) (z) :
+    (whileDo test body).run x a z ↔ whileStep test body bottom x a z := by
+  constructor
+  · let k : Comp Loc := fun y b r => y.2 = x.2 → b = a → whileStep test body bottom x a r
+    have pre : Below (whileStep test body k) k := by
+      rintro ⟨v,h⟩ b r u (eq : h = x.2) rfl
+      subst h
+      rw [whileStep,seq,test.closed v x.1 x.2,extend_apply,Outcome.bind_mem] at u
+      rw [whileStep,seq,extend_apply,Outcome.bind_mem]
+      rcases u with bad | ⟨y,t,g⟩
+      · exact .inl bad
+      cases e : isTrue y.1
+      · rw [branch_false e] at g
+        exact .inr ⟨y,t,by rw [branch_false e]; exact g⟩
+      · rw [branch_true e,seq,extend_apply,Outcome.bind_mem] at g
+        rcases g with bad | ⟨w,m,p⟩
+        · refine .inr ⟨y,t,?_⟩
+          rw [branch_true e,seq,extend_apply,Outcome.bind_mem]
+          exact .inl bad
+        · exact p (back y t e w m) rfl
+    exact fun u => while_least test body pre x a z u rfl rfl
+  · conv => rhs; rw [while_unfold]
+    exact whileStep_mono test body (fun _ _ _ h => False.elim h) x a z
+
 end
 end CSL.HeapLang.Raw

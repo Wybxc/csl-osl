@@ -132,5 +132,38 @@ theorem skip_fault (x : Row Loc) :
     (Raw.val .unit)).run x = _
   rw [Raw.if_bool]; rfl
 
+
+/-- The first guarded body can fault even though another test result
+returns normally. Dropping the whole true branch would lose that fault. -/
+theorem mixed_while (x : Row Loc) (a : Allocator Loc) (z) :
+    ([heap| while: {choose [heap| #true] [heap| #false]} do !#0] : Expr Loc).run x a z ↔
+      z = some (.unit,x.2) ∨ z = none := by
+  let t := (choose (bool true) (bool false) : Expr Loc).eval 0 (fun _ => .unit)
+  let d := Raw.load (Raw.val (.int 0 : Value Loc))
+  have bad (y : Row Loc) (w) : d.run y a w ↔ w = none := by
+    unfold d; rw [Raw.load_val]; rfl
+  have test (w) : t.run x a w ↔ w = some (.bool true,x.2) ∨ w = some (.bool false,x.2) := by
+    change (choose (bool true) (bool false)).run x a w ↔ _
+    rw [choose_run,either_eval]; rfl
+  change (Raw.whileDo t d).run x a z ↔ _
+  have back (y : Row Loc) (_ : t.run x a (some y)) (_ : Raw.isTrue y.1 = true)
+      (r : Row Loc) (g : d.run y a (some r)) : r.2 = x.2 := by
+    have e := (bad _ _).mp g; contradiction
+  rw [Raw.while_restored t d x a back,Raw.whileStep,seq,extend_apply,Outcome.bind_mem]
+  constructor
+  · rintro (⟨_,m⟩|⟨y,u,g⟩)
+    · rcases (test _).mp m with e|e <;> contradiction
+    rcases (test _).mp u with e|e <;> cases Option.some.inj e
+    · change (d.run (.bool true,x.2) a >>= fun r => bottom r a) z at g
+      rcases (Outcome.bind_mem ..).mp g with ⟨e,_⟩ | ⟨_,_,e⟩
+      · exact .inr e
+      · exact False.elim e
+    · exact .inl g
+  · rintro (u|u)
+    · exact .inr ⟨_,(test _).mpr (.inr rfl),u⟩
+    · refine .inr ⟨_,(test _).mpr (.inl rfl),?_⟩
+      change (d.run (.bool true,x.2) a >>= fun r => bottom r a) z
+      exact (Outcome.bind_mem ..).mpr (.inl ⟨u,(bad _ _).mpr rfl⟩)
+
 end
 end CSL.HeapLang.Tests

@@ -201,3 +201,19 @@ run_cmd do
 #print axioms CSL.Queue.scheduled_wait
 #print axioms CSL.fusion_by_partial_key
 #print axioms CSL.Numbering.unnumbered
+
+#print axioms CSL.loop_pair
+#print axioms CSL.Triple.while_two
+#print axioms CSL.HeapLang.Raw.while_restored
+#print axioms CSL.HeapLang.Raw.while_skip
+#print axioms CSL.HeapLang.Tests.mixed_while
+#print axioms CSL.Queue.retry_iff
+#print axioms CSL.Queue.retry_same
+#print axioms CSL.Queue.await_iff
+#print axioms CSL.Queue.await_batch
+#print axioms CSL.Queue.retry_pair_ready
+#print axioms CSL.Queue.retry_can_miss
+#print axioms CSL.Queue.retry_stalls
+#print axioms CSL.Queue.no_one_call_test
+#print axioms CSL.Queue.enroll_isolated
+#print axioms CSL.Queue.enroll_buffered
