@@ -186,7 +186,7 @@ theorem finite_strict (Loc : Type) [InfiniteLoc Loc] :
   constructor
   · let x : Row Loc := (.unit,.emp)
     obtain ⟨b,_,ne,eq⟩ := rep x
-    let X := fun d => fixed d (Group.one x)
+    let X := fun d : Allocator Loc => fixed d (Group.one x)
     refine ⟨_,X a,X b,fixed_sees _ _,fixed_sees _ _,?_,?_⟩
     · intro e
       have iff (c : Allocator Loc) (h : Heap Loc) (p : Loc) :

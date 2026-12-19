@@ -933,3 +933,27 @@ run_cmd do
 #print axioms CSL.Schedule.countdown
 #print axioms CSL.Schedule.checked_one
 #print axioms CSL.Schedule.checked_contract
+
+#print axioms CSL.Triple.choice
+#print axioms CSL.Triple.sumOf
+#print axioms CSL.Triple.plus
+#print axioms CSL.Triple.focus
+#print axioms CSL.Cmd.assign
+#print axioms CSL.Cmd.allocate
+#print axioms CSL.Cmd.Program.prog
+#print axioms CSL.Cmd.Program.simulates
+#print axioms CSL.Cmd.lift_seq
+#print axioms CSL.Cmd.lift_triple
+#print axioms CSL.Cmd.frame
+#print axioms CSL.Cmd.independent
+#print axioms CSL.Cmd.independent_of
+#print axioms CSL.Cmd.common
+#print axioms CSL.Cmd.common_atom
+#print axioms CSL.Cmd.cells_live
+#print axioms CSL.Cmd.copied_program
+#print axioms CSL.Cmd.diagonal
+#print axioms CSL.Cmd.copied
+#print axioms CSL.Cmd.lift_alloc
+#print axioms CSL.Cmd.save
+#print axioms CSL.Cmd.missing_slot
+#print axioms CSL.Cmd.no_common

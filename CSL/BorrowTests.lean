@@ -79,7 +79,7 @@ theorem borrow_strict (n : Nat) :
     rcases Nat.lt_or_gt_of_ne (show i.val ≠ j.val from fun h => d (Fin.ext h)) with h|h
     · exact inj _ _ h e
     · exact inj _ _ h e.symm
-  let X := fixed Allocator.allFree (Group.one x)
+  let X : Collect Loc := fixed Allocator.allFree (Group.one x)
   let Y : Collect Loc := fun a z => (∃ p ∈ ps, ¬ a.offers .emp p) ∧ z = some x
   have realize (qs : List Loc) (l : qs.length ≤ n) :
       ∃ a, Y a (some x) ∧ ∀ p ∈ qs, a.offers x.2 p := by

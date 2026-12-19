@@ -117,7 +117,7 @@ theorem premature_read (separated : flagAddr ≠ ledger)
     have u : (Heap.cell flagAddr (Value.bool false)).get ledger = none :=
       Heap.get_other _ _ separated.symm
     simp [read,access_missing u,closed]
-  have hz : spread (messages flagAddr ledger payloadCell n m) Allocator.allFree (some (closed flagAddr m)) :=
+  have hz : spread (Loc := Loc) (messages flagAddr ledger payloadCell n m) Allocator.allFree (some (closed flagAddr m)) :=
     ⟨_,.inr rfl,rfl⟩
   exact step_safe h hz (seq_fault.mpr (.inl bad))
 

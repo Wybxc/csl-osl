@@ -14,7 +14,7 @@ theorem Blind.wp_row (d : Blind g) (y : Row Loc) :
       Both (Upper (Atom fun v h => ¬ g (v,h) .allFree none))
            (Lower (Upper (Atom fun v h => g (v,h) .allFree (some y)))) := by
   funext r; apply propext
-  have h := spread_sees r
+  have h := spread_sees (Loc := Loc) r
   rw [← sat_iff h (wp g _),← d.sat_wp]
   constructor
   · rintro ⟨s,e,t⟩

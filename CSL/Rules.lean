@@ -2,12 +2,15 @@ import CSL.Triple
 
 namespace CSL
 noncomputable section
-variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {P Q W D : Ctx Loc} {c : Comp Loc}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
+
+section
+variable {S : Type} {P Q W D : Group S → Prop} {c : Comp Loc S}
 
 section Indexed
-variable [Nonempty I] {A B : I → Ctx Loc}
+variable [Nonempty I] {A B : I → Group S → Prop}
 
-theorem Triple.choice {k : I → Comp Loc} (t : ∀ i, Triple P (k i) (B i)) :
+theorem Triple.choice {k : I → Comp Loc S} (t : ∀ i, Triple P (k i) (B i)) :
     Triple P (CSL.choice k) (SumOf B) := by
   rintro X ⟨r,h,p⟩
   obtain ⟨s,u⟩ := Classical.axiomOfChoice (fun i => (t i).run h p)
@@ -47,9 +50,9 @@ theorem Triple.fusion (t : Triple P c Q) : Triple (Fusion P) c (Fusion Q) := by
     (B := fun _ => Q) (fun _ => t)).run h ⟨s,e,p⟩
   exact ⟨u,k,J,l,b,w,q⟩
 
-def either (c k : Comp Loc) : Comp Loc := choice (fun b => cond b c k)
+def either (c k : Comp Loc S) : Comp Loc S := choice (fun b => cond b c k)
 
-theorem either_eval (c k : Comp Loc) (x : Row Loc) (a : Allocator Loc) (z) :
+theorem either_eval (c k : Comp Loc S) (x : S) (a : Allocator Loc) (z) :
     either c k x a z ↔ c x a z ∨ k x a z := by
   constructor
   · rintro ⟨b,h⟩; cases b
@@ -59,12 +62,12 @@ theorem either_eval (c k : Comp Loc) (x : Row Loc) (a : Allocator Loc) (z) :
     · exact ⟨true,h⟩
     · exact ⟨false,h⟩
 
-theorem Prog.either {k : Comp Loc} (h : Prog c) (g : Prog k) : Prog (either c k) := by
+theorem Prog.either {c k : Comp Loc} (h : Prog c) (g : Prog k) : Prog (either c k) := by
   apply Prog.choice; intro b; cases b
   · exact g
   · exact h
 
-theorem Triple.either {k : Comp Loc} (t : Triple P c Q) (u : Triple P k D) :
+theorem Triple.either {k : Comp Loc S} (t : Triple P c Q) (u : Triple P k D) :
     Triple P (CSL.either c k) (Plus Q D) := by
   unfold Plus CSL.either
   apply Triple.choice; intro b; cases b
@@ -80,7 +83,7 @@ theorem Triple.plus (t : Triple P c Q) (u : Triple W c D) :
 
 /-- The two bounds can vary both the visible input and the program.
 The larger computation checks faults. The smaller supplies progress. -/
-theorem Triple.bounds_of_below {k l : Comp Loc} (t : Triple P k Q) (u : Triple W l D)
+theorem Triple.bounds_of_below {k l : Comp Loc S} (t : Triple P k Q) (u : Triple W l D)
     (up : Below c k) (down : Below l c) :
     Triple (Both (Upper P) (Lower W)) c (Both (Upper Q) (Lower D)) := by
   rintro X ⟨r,h,⟨big,b,p⟩,small,d,w⟩
@@ -92,7 +95,7 @@ theorem Triple.bounds_of_below {k l : Comp Loc} (t : Triple P k Q) (u : Triple W
     obtain ⟨y,hy⟩ := lo.live
     obtain ⟨a,x,hx,v⟩ := (exit_iff g _).mp hy
     exact ⟨y,a,step.mpr ⟨x,restrict_sub _ _ hx,down x a _ v⟩⟩
-  let out : Cap Loc := ⟨_,live⟩
+  let out : Group S := ⟨_,live⟩
   have o : Sees (extend c X) out := ⟨safe,fun _ => Iff.rfl⟩
   exact ⟨_,o,⟨hi,up.exits (sub_spread h b) o k,q⟩,lo,down.exits (restrict_sub _ _) g o,z⟩
 
@@ -118,7 +121,7 @@ theorem Triple.focusLower (t : Triple P c Q)
 
 /-- Replacing code is sound when every possible execution at an input
 agrees, including all faults. Useful for value dispatch and loop unfolding. -/
-theorem Triple.congr {k : Comp Loc} (t : Triple P c Q)
+theorem Triple.congr {k : Comp Loc S} (t : Triple P c Q)
     (e : ∀ ⦃r⦄, P r → ∀ ⦃x⦄, r.has x → c x = k x) :
     Triple P k Q := by
   rintro X ⟨r,h,p⟩
@@ -131,6 +134,10 @@ theorem Triple.congr {k : Comp Loc} (t : Triple P c Q)
     · rintro ⟨hx,b⟩; exact ⟨hx,by rw [← e p (seen h hx)]; exact b⟩
     · rintro ⟨hx,b⟩; exact ⟨hx,by rw [e p (seen h hx)]; exact b⟩
   rw [← eq]; exact t.run h p
+
+end
+
+variable {P Q : Ctx Loc}
 
 theorem Triple.inputAt {k : Value Loc → Comp Loc} {v : Value Loc}
     (t : Triple P (k v) Q) (e : P ⊢ᶜ Upper (Atom (fun w _ => w = v))) :

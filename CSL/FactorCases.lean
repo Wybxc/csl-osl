@@ -172,7 +172,7 @@ theorem dispatch_no_suffix :
   rintro ⟨g,decode⟩
   let a : Allocator Loc := .allFree
   have eq (v : Value Loc) : c (v,.emp) a = (f ;; g) (v,.emp) a := by
-    let X := fixed a (Group.one (v,.emp))
+    let X : Collect Loc := fixed a (Group.one (v,.emp))
     have p : Sat (observe X) P := ⟨_,fixed_sees _ _,v,fun _ => Iff.rfl⟩
     obtain ⟨r,h,_⟩ := (safe X p).2
     obtain ⟨_,d,e⟩ := (decode _ p (· = r)).mp ⟨_,h,rfl⟩

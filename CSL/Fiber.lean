@@ -9,7 +9,7 @@ variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {c : Comp Loc}
   {P Q D : Ctx Loc} {R : HCtx Loc} {T S : Group (Heap Loc)}
   {r u : Cap Loc} {Z : Table Loc}
 
-def Tight (Q : Ctx Loc) := ∀ ⦃s u⦄, Q s → Q u → s ≤ u → s = u
+def Tight {A : Type} (Q : Group A → Prop) := ∀ ⦃s u⦄, Q s → Q u → s ≤ u → s = u
 
 theorem tight_atom (φ : Value Loc → HProp Loc) : Tight (Atom φ) := by
   intro s t h g _

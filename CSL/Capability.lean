@@ -45,7 +45,7 @@ abbrev Ctx (Loc : Type) [InfiniteLoc Loc] := Cap Loc → Prop
 abbrev HProp (Loc : Type) [InfiniteLoc Loc] := Heap Loc → Prop
 abbrev HCtx (Loc : Type) [InfiniteLoc Loc] := Group (Heap Loc) → Prop
 
-variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
+variable {Loc : Type} [InfiniteLoc Loc] {I S : Type}
 
 /-- `m` is precisely the embedding of a nonempty group, with no fault. -/
 structure Represents {A : Type} (m : Outcome A) (r : Group A) : Prop where
@@ -56,28 +56,28 @@ theorem Represents.unique {A : Type} {m : Outcome A} {r s : Group A}
     (hr : Represents m r) (hs : Represents m s) : r = s :=
   Group.ext fun x => (hr.mem x).symm.trans (hs.mem x)
 
-def Sat (m : Outcome (Row Loc)) (P : Ctx Loc) := ∃ r, Represents m r ∧ P r
+def Sat (m : Outcome S) (P : Group S → Prop) := ∃ r, Represents m r ∧ P r
 
-theorem sat_iff {m : Outcome (Row Loc)} {r : Cap Loc} (hm : Represents m r) (P : Ctx Loc) :
+theorem sat_iff {m : Outcome S} {r : Group S} (hm : Represents m r) (P : Group S → Prop) :
     Sat m P ↔ P r := by
   constructor
   · rintro ⟨s,hs,h⟩
     exact (hs.unique hm) ▸ h
   · exact fun h => ⟨r,hm,h⟩
 
-theorem invalid_sat {m : Outcome (Row Loc)}
-    (bad : m none ∨ ¬ ∃ x, m (some x)) (P : Ctx Loc) : ¬ Sat m P := by
+theorem invalid_sat {m : Outcome S}
+    (bad : m none ∨ ¬ ∃ x, m (some x)) (P : Group S → Prop) : ¬ Sat m P := by
   rintro ⟨r,h,_⟩
   obtain ⟨x,hx⟩ := r.live
   exact bad.elim h.safe (fun e => e ⟨x,(h.mem x).mpr hx⟩)
 
-def Entails (P Q : Ctx Loc) := ∀ ⦃r⦄, P r → Q r
+def Entails (P Q : Group S → Prop) := ∀ ⦃r⦄, P r → Q r
 infix:45 " ⊢ᶜ " => Entails
 
-def Both (P Q : Ctx Loc) : Ctx Loc := fun r => P r ∧ Q r
-def Neg (P : Ctx Loc) : Ctx Loc := fun r => ¬ P r
-def AllOf (P : I → Ctx Loc) : Ctx Loc := fun r => ∀ i, P i r
-def Alt (P : I → Ctx Loc) : Ctx Loc := fun r => ∃ i, P i r
+def Both (P Q : Group S → Prop) : Group S → Prop := fun r => P r ∧ Q r
+def Neg (P : Group S → Prop) : Group S → Prop := fun r => ¬ P r
+def AllOf (P : I → Group S → Prop) : Group S → Prop := fun r => ∀ i, P i r
+def Alt (P : I → Group S → Prop) : Group S → Prop := fun r => ∃ i, P i r
 
 def emp : HProp Loc := fun h => h = Heap.emp
 def pt (p w : Value Loc) : HProp Loc := fun h =>
@@ -115,17 +115,17 @@ def AtRow (x : Row Loc) : Ctx Loc := Atom (fun v h => (v,h) = x)
 theorem atRow_iff (r : Cap Loc) (x : Row Loc) : AtRow x r ↔ r = Group.one x :=
   atom_has (s := Group.one x)
 
-def Upper (P : Ctx Loc) : Ctx Loc := fun r => ∃ s, r ≤ s ∧ P s
-def Lower (P : Ctx Loc) : Ctx Loc := fun r => ∃ s, s ≤ r ∧ P s
+def Upper (P : Group S → Prop) : Group S → Prop := fun r => ∃ s, r ≤ s ∧ P s
+def Lower (P : Group S → Prop) : Group S → Prop := fun r => ∃ s, s ≤ r ∧ P s
 
 /-- A nonempty sum. Binary sums and fusion reuse the same witnesses. -/
-def SumOf [Nonempty I] (P : I → Ctx Loc) : Ctx Loc :=
-  fun r => ∃ s : I → Cap Loc, r = Group.merge s ∧ ∀ i, P i (s i)
-def Plus (P Q : Ctx Loc) : Ctx Loc := SumOf (fun b : Bool => cond b P Q)
-def Fusion (P : Ctx Loc) : Ctx Loc :=
+def SumOf [Nonempty I] (P : I → Group S → Prop) : Group S → Prop :=
+  fun r => ∃ s : I → Group S, r = Group.merge s ∧ ∀ i, P i (s i)
+def Plus (P Q : Group S → Prop) : Group S → Prop := SumOf (fun b : Bool => cond b P Q)
+def Fusion (P : Group S → Prop) : Group S → Prop :=
   fun r => ∃ (J : Type) (_ : Nonempty J), SumOf (fun _ : J => P) r
 
-theorem plus_iff {P Q : Ctx Loc} {r : Cap Loc} :
+theorem plus_iff {P Q : Group S → Prop} {r : Group S} :
     Plus P Q r ↔ ∃ s t, r = s.union t ∧ P s ∧ Q t := by
   constructor
   · rintro ⟨s,rfl,p⟩

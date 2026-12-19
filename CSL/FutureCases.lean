@@ -39,7 +39,7 @@ theorem future_strict (gen : ∀ k, K k → Prog k) (test : K compareAgain) :
   · intro e
     obtain ⟨p,_⟩ := InfiniteLoc.fresh (Loc := Loc) []
     obtain ⟨q,h⟩ := InfiniteLoc.fresh [p]
-    have a : spread bothFlags (prefer (fun _ => p)) (some (flagRow false)) :=
+    have a : spread (bothFlags (Loc := Loc)) (prefer (fun _ => p)) (some (flagRow false)) :=
       ⟨_,⟨false,rfl⟩,rfl⟩
     rw [e] at a
     have m : (prefer (fun _ => p)).offers Heap.emp q := by rw [a.1]; rfl

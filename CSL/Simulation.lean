@@ -6,10 +6,10 @@ variable {Loc : Type} [InfiniteLoc Loc] {c k : Comp Loc}
 
 def attach (x : Row Loc) (f : Heap Loc) : Row Loc := (x.1, x.2.join f)
 
-theorem seq_normal {x y : Row Loc} {a : Allocator Loc} :
+theorem seq_normal {S : Type} {c k : Comp Loc S} {x y : S} {a : Allocator Loc} :
     (c ;; k) x a (some y) ↔ ∃ t, c x a (some t) ∧ k t a (some y) :=
   Outcome.normal (c x a) (fun t => k t a) y
-theorem seq_fault {x : Row Loc} {a : Allocator Loc} :
+theorem seq_fault {S : Type} {c k : Comp Loc S} {x : S} {a : Allocator Loc} :
     (c ;; k) x a none ↔ c x a none ∨ ∃ t, c x a (some t) ∧ k t a none :=
   Outcome.fault (c x a) (fun t => k t a)
 

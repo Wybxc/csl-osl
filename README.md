@@ -1,6 +1,6 @@
 # CSL-OSL in Lean
 
-A Lean 4 formalization of program logic for **nonempty sets of value–heap results**.
+A Lean 4 formalization of program logic for **nonempty groups of heaps or value–heap results**.
 A contract can require every result to be safe, require particular results to occur,
 and relate results from different executions.
 
@@ -24,7 +24,39 @@ private declarations. It rejects dependencies on axioms outside
 source module under `CSL/` occurs in the import closure.
 [CI](.github/workflows/lean.yml) runs the same script on Linux.
 
-## Writing a program
+## Heap commands
+
+A [command](CSL/Command.lean) maps a heap to a collection of heaps
+under a fixed allocator. All data crossing a command boundary reside in
+the heap. The [syntax](CSL/CommandSyntax.lean) uses fixed value parameters
+as names. Every operand reads the state before the command.
+
+```lean
+import CSL.CommandCells
+open CSL CSL.Cmd
+
+noncomputable def copyTest {Loc : Type} [InfiniteLoc Loc] (p q r : Value Loc) : Cmd Loc :=
+  [cmd| choose(*p := 0, *p := 1) ;; *q := *p ;; *r := (*p == *q)]
+```
+
+[The proof](CSL/CommandCells.lean) passes both reachable heaps together
+to the comparison. Their first two cells contain either two zeros or two
+ones. Both results occur, and both comparisons succeed. The same
+[Triple](CSL/Triple.lean) and [rules](CSL/Rules.lean) work on either
+state space. Use `Cmd.Program` and `Cmd.ReadOnly` for admission by
+construction. Raw functions alone need not be admissible.
+
+[Allocation](CSL/CommandAllocation.lean) writes the fresh pointer to an
+existing slot. For `*p := alloc(*p)` the new cell contains the old value
+of that slot. A missing slot faults. A single allocation policy already
+suffices to prevent a common product with some backgrounds.
+
+[Simulation](CSL/CommandLocal.lean) and [frame rules](CSL/CommandFrame.lean)
+use a unit embedding for proofs. No command has a hidden return register.
+This language has its own storage costs. Introducing extra cells can
+change allocation behavior.
+
+## Value-returning expressions
 
 Import `CSL.HeapSyntax` and open `CSL.HeapLang`. The following example is
 the source of the [batch counter](CSL/Drain.lean). The input is the caller's

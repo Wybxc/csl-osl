@@ -5,7 +5,7 @@ to universal triples without changing the semantics of Triple. -/
 namespace CSL
 noncomputable section
 open Classical
-variable {Loc : Type} [InfiniteLoc Loc] {P Q : Ctx Loc} {c : Comp Loc}
+variable {Loc : Type} [InfiniteLoc Loc]
 
 /-- Choose a specified address when it is free. Otherwise all fresh addresses
 remain available, making the policy total on *every* finite heap. -/
@@ -25,10 +25,13 @@ def prefer (pick : Heap Loc → Loc) : Allocator Loc where
     (e : h.get (pick h) = none) (p : Loc) :
     (prefer pick).offers h p ↔ p = pick h := by simp [prefer,e]
 
-def fixed (a : Allocator Loc) (r : Cap Loc) : Collect Loc :=
+section
+variable {S : Type} {c : Comp Loc S} {P Q : Group S → Prop}
+
+def fixed (a : Allocator Loc) (r : Group S) : Collect Loc S :=
   fun b z => b = a ∧ ∃ x, r.has x ∧ z = some x
 
-theorem fixed_sees (a : Allocator Loc) (r : Cap Loc) : Sees (fixed a r) r := by
+theorem fixed_sees (a : Allocator Loc) (r : Group S) : Sees (fixed a r) r := by
   constructor
   · rintro ⟨_,_,_,_,b⟩; contradiction
   · intro x
@@ -40,7 +43,7 @@ theorem fixed_sees (a : Allocator Loc) (r : Cap Loc) : Sees (fixed a r) r := by
 
 /-- A singleton at one source recovers the complete pointwise outcome,
 even in the presence of faults. -/
-theorem observe_fixed_one (k : Comp Loc) (a : Allocator Loc) (x : Row Loc) :
+theorem observe_fixed_one (k : Comp Loc S) (a : Allocator Loc) (x : S) :
     observe (extend k (fixed a (Group.one x))) = k x a := by
   funext z; apply propext
   constructor
@@ -50,8 +53,8 @@ theorem observe_fixed_one (k : Comp Loc) (a : Allocator Loc) (x : Row Loc) :
     · cases Option.some.inj q; exact v
   · exact fun t => ⟨a,(Outcome.bind_mem ..).mpr (.inr ⟨x,⟨rfl,x,rfl,rfl⟩,t⟩)⟩
 
-theorem fixed_exit {a : Allocator Loc} {r s : Cap Loc}
-    (h : Sees (extend c (fixed a r)) s) (y : Row Loc) :
+theorem fixed_exit {a : Allocator Loc} {r s : Group S}
+    (h : Sees (extend c (fixed a r)) s) (y : S) :
     s.has y ↔ ∃ x, r.has x ∧ c x a (some y) := by
   rw [exit_iff h]
   constructor
@@ -62,7 +65,7 @@ theorem fixed_exit {a : Allocator Loc} {r s : Cap Loc}
     exact ⟨a,x,⟨rfl,x,hx,rfl⟩,b⟩
 
 /-- A single starting state can be tested under any particular allocator. -/
-theorem Triple.test (t : Triple P c Q) (a : Allocator Loc) (x : Row Loc)
+theorem Triple.test (t : Triple P c Q) (a : Allocator Loc) (x : S)
     (p : P (Group.one x)) :
     ∃ s, Represents (c x a) s ∧ Q s := by
   obtain ⟨s,h,q⟩ := t.run (fixed_sees a _) p
@@ -70,7 +73,7 @@ theorem Triple.test (t : Triple P c Q) (a : Allocator Loc) (x : Row Loc)
   intro y; rw [fixed_exit h]
   exact ⟨fun z => ⟨x,rfl,z⟩,by rintro ⟨_,rfl,z⟩; exact z⟩
 
-theorem Triple.force {x y : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
+theorem Triple.force {x y : S} (t : Triple P c Q) (a : Allocator Loc)
     (p : P (Group.one x)) (eval : ∀ z, c x a z ↔ z = some y) :
     Q (Group.one y) := by
   obtain ⟨s,h,q⟩ := t.test a x p
@@ -80,11 +83,15 @@ theorem Triple.force {x y : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
     exact Option.some.injEq _ _ |>.to_iff
   exact e ▸ q
 
-theorem Triple.progress {x : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
+theorem Triple.progress {x : S} (t : Triple P c Q) (a : Allocator Loc)
     (p : P (Group.one x)) : ∃ y, c x a (some y) := by
   obtain ⟨s,h,_⟩ := t.test a x p
   obtain ⟨y,hy⟩ := s.live
   exact ⟨y,(h.mem y).mpr hy⟩
+
+end
+
+variable {c : Comp Loc}
 
 /-- A singleton lower bound at a singleton input keeps both the
 specified witness and the fault check. Other normal rows are allowed. -/

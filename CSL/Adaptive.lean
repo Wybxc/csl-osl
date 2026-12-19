@@ -66,7 +66,7 @@ theorem client_for (M : Ctx Loc) :
         ∀ P' g, Triple P' (g ;; fromInput b) R ↔
           ∀ (k : Var → Expr Loc), Triple M (either (fromInput k) (CSL.ret id)) (fun _ => True) →
             ∀ Q, Triple P (f ;; fromInput k) Q → Triple P' (g ;; fromInput k) Q := by
-  let S := fun X => Sat (observe X) M
+  let S := fun X : Collect Loc => Sat (observe X) M
   have legal : ∀ X, S X → ∃ r, Sees X r := by
     rintro X ⟨r,h,_⟩; exact ⟨r,h⟩
   obtain ⟨b,valid,detect⟩ := one_survey legal
