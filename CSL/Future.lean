@@ -112,7 +112,7 @@ theorem future_observe (h : future K X = future K Y) {c} (d : K c) (P : Ctx Loc)
   unfold future at e
   rw [← sat_normalize (m := observe (extend c X)),e,sat_normalize]
 
-private theorem safe_alternative {r : Cap Loc} (h : Sees X r) (k : Comp Loc) :
+theorem safe_alternative {r : Cap Loc} (h : Sees X r) (k : Comp Loc) :
     Sat (observe (extend (either k (CSL.ret id)) X)) (fun _ => True) ↔
       ¬ observe (extend k X) none := by
   constructor

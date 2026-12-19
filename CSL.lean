@@ -34,6 +34,8 @@ import CSL.HandleScope
 import CSL.JointTests
 import CSL.ProbeBasis
 import CSL.ProbeTests
+import CSL.Adaptive
+import CSL.ReservationTests
 import CSL.BranchClients
 import CSL.Notification
 import CSL.Finalization

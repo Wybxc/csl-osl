@@ -463,6 +463,34 @@ equality. These bounds concern fixed tests on collections. A countable
 basis still suffices to represent the behavior of **one** collection,
 provided its joint information is retained.
 
+### Can the first call guide a second experiment?
+
+[One test per ordinary interface](CSL/Adaptive.lean) suffices for
+every supplier of that interface and every public unary client safe
+on it. A client may be silent on some inputs. The test program depends
+only on the interface. Its required postcondition can depend on the
+supplier and the entrance.
+
+For a generated reference with a valid contract, ask a fixed countable
+list of upper-atom questions on the reference **alone**. The conjunction
+of the accepted bounds is the largest interface on which all public
+clients with a valid composite contract are safe. Select one joint
+test using just these answers. Transferring every ordinary postcondition
+of the tested composition is then equivalent to transferring the
+contracts of all public unary clients. Each round allows a whole theory
+of postconditions. The theorem gives no finite decision procedure.
+
+[Two reservation services](CSL/Reservation.lean) have identical
+single-call theories at the same three-row entrance. A client frees
+a live handle, allocates again, and checks for reuse. Both compositions
+are safe and collectively live, but only the first guarantees a true
+reply. Any [fixed family of tests](CSL/ReservationTests.lean) that
+can detect every such discrepancy must realize all subsets of the
+naturals as failure patterns, even given the complete theory for
+each test. This uses arbitrary integer routing functions and countable
+choices, with pointer identity accessed only by equality. The size
+bound concerns the semantic language.
+
 ### Substitution inside a choice
 
 When an alternative branch can use the same indexed input, matching
