@@ -763,3 +763,25 @@ run_cmd do
 #print axioms CSL.Numbering.prepared_pairs
 #print axioms CSL.Numbering.uniform_finalization_iff
 #print axioms CSL.Numbering.ledger_pair_minimum
+
+#print axioms CSL.bound_at_row
+#print axioms CSL.guaranteed_safe_iff
+#print axioms CSL.Refines.seq_at
+#print axioms CSL.refinement_bind_iff
+#print axioms CSL.Prog.safe_bind_iff
+#print axioms CSL.possible_safe_iff
+#print axioms CSL.possible_at_row
+#print axioms CSL.equivalent_bind_iff
+#print axioms CSL.interchangeable_iff_minimal
+#print axioms CSL.bound_iff_safe_exits
+#print axioms CSL.bound_transfer_iff
+#print axioms CSL.guaranteed_bound_iff
+#print axioms CSL.BoundedBy.bind
+#print axioms CSL.bound_bind_iff
+#print axioms CSL.Prog.bound_bind
+#print axioms CSL.Prog.upper_transfer
+#print axioms CSL.bound_laws
+#print axioms CSL.BoundedBy.frame
+#print axioms CSL.bound_choice_iff
+#print axioms CSL.Requery.common_completion
+#print axioms CSL.Requery.separation_of_bounds

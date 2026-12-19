@@ -37,3 +37,4 @@ import CSL.Notification
 import CSL.Finalization
 import CSL.Alternatives
 import CSL.JointLedger
+import CSL.DomainCases

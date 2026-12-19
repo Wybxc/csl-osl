@@ -415,6 +415,28 @@ can be combined at the policy offering all fresh addresses. This uses
 program construction. Comparing normal results at this policy alone
 would be unsound.
 
+### What if the client only needs safety and a bound?
+
+[Safe domains](CSL/SafeDomain.lean) give two distinct guarantees when
+the behavior on unsafe rows is unspecified. Suppose the first call
+is safe. Every completion of the second is safe after that call iff
+the second is safe on every possible intermediate row. Some completion
+is safe iff the second is safe on each intermediate row reached at
+every policy. For a common completion on several entrances, the source
+of that row can vary with the policy. These statements allow arbitrary
+semantic completions. The [pointer example](CSL/DomainCases.lean)
+separates them from generated replacements.
+
+A [safety bound](CSL/BoundsBind.lean) describes possible normal exits
+and rules out faults, permitting silence. An ordinary triple with a
+distinct fallback can observe it. On generated programs these bounds
+compose exactly, respect framing, and require only the policy offering
+all free locations. On general computations the exact criterion is
+that, wherever the original composition is safe, every final outcome
+possible with separate policies is possible with a shared policy.
+This includes faults. A different intermediate witness is allowed.
+The full triple judgement also checks progress and group properties.
+
 ### Which heaps does the comparison need?
 
 Keep the input value fixed. Every safe finite heap contains a
