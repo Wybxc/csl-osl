@@ -99,6 +99,25 @@ with its least fixed point proof.
 [Columns](CSL/Fiber.lean), [auxiliary contracts](CSL/Contracts.lean) and
 [allocator independence](CSL/Blind.lean) support stronger conclusions.
 
+## When is product framing possible?
+
+Fix a generated program and a valid triple. [Full product framing for
+every background](CSL/FrameTests.lean) holds exactly when each admitted
+input group with a shared free location determines a single complete
+visible output group across all allocator indexings. With no shared
+vacancy, only the empty heap can be framed. Equivalently, test just two
+background groups at each location: the empty heap together with a
+cell containing true, and the empty heap together with a cell containing
+false. These tests require a product, with no prescribed local result.
+
+[Ordinary contracts](CSL/FrameSources.lean) can exclude each candidate
+exit or guarantee it from one input, which may differ between exits.
+For an upper bound on an Atom this reduces to equality of the complete
+outcome under all policies at each admitted row. [Examples](CSL/MarkerCases.lean)
+show why one marker content can miss a failure and why groups with no
+shared vacancy have to be treated separately. The characterizations
+quantify over groups and contracts, with no decision procedure assumed.
+
 ## Uniform progress
 
 For a **fixed input row**, if each policy has a finite successful run

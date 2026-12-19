@@ -251,3 +251,15 @@ run_cmd do
 #print axioms CSL.Receipt.no_uniform_depth
 #print axioms CSL.Receipt.buffered_one
 #print axioms CSL.Receipt.buffered_one_client
+
+#print axioms CSL.Triple.atom_post_of_markers
+#print axioms CSL.Triple.independent_iff_atom_post
+#print axioms CSL.Triple.independent_iff_markers
+#print axioms CSL.Triple.independent_iff_cover
+#print axioms CSL.Triple.independent_iff_sources
+#print axioms CSL.Triple.independent_iff_rows
+#print axioms CSL.MarkerCases.functional
+#print axioms CSL.MarkerCases.one_content
+#print axioms CSL.MarkerCases.other_content
+#print axioms CSL.MarkerCases.no_shared_vacancy
+#print axioms CSL.MarkerCases.vacuous_framing
