@@ -23,6 +23,15 @@ def Sep (P R : HCtx Loc) : HCtx Loc := fun r =>
   ∃ s t, P s ∧ R t ∧ (∀ h, s.has h → ∀ f, t.has f → h.disj f) ∧
     ∀ g, r.has g ↔ hsep s.has t.has g
 
+theorem sep_comm (P Q : HCtx Loc) : Sep P Q = Sep Q P := by
+  have exchange (A B : HCtx Loc) : Sep A B ⊢ᶜ Sep B A := by
+    rintro u ⟨s,t,m,n,d,full⟩
+    refine ⟨t,s,n,m,fun g i h j => (d h j g i).symm,?_⟩
+    intro g
+    rw [hsep_comm]
+    exact full g
+  exact funext fun _ => propext ⟨fun m => exchange P Q m,fun m => exchange Q P m⟩
+
 private def rows (s : Group (Heap Loc)) : Cap Loc :=
   ⟨fun x => x.1 = .unit ∧ s.has x.2, by
     obtain ⟨h,m⟩ := s.live

@@ -10,6 +10,29 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {n : Nat}
   {lib : (Fin n → Loc) → Cmd Loc} {u : Value Loc}
 
+/-- One source expansion re-reads port i through the caller's
+descriptor, uniformly for all wirings and all stored addresses. -/
+theorem Source.via_slot (src : Source lib) (i : Fin n) :
+    ∃ run, Source run ∧ ∀ (ι : Fin n → Loc) (b : Loc),
+      agrees (Heap.cell (ι i) (.loc b)) (lib (fun j => if j = i then b else ι j)) (run ι) := by
+  let args (j : Fin n) (ι : Fin n → Loc) :=
+    if j = i then load (val (.loc (ι i))) else val (.loc (ι j))
+  have arg (j) : Operand (args j) := by
+    by_cases e : j = i
+    · simp only [args,e,↓reduceIte]
+      exact .load (.port i)
+    · simp only [args,e,↓reduceIte]
+      exact .port j
+  obtain ⟨run,code,correct⟩ := src.indirect arg
+  refine ⟨run,code,?_⟩
+  intro ι b
+  apply correct
+  intro j
+  by_cases e : j = i
+  · simp only [args,e,↓reduceIte]
+    exact Heap.get_cell _ _
+  · simp only [args,e,↓reduceIte,val]
+
 /-- The input value w is copied at run time and can contain pointers.
 The reset value u is a fixed source literal. The same joint postcondition
 works at every address. A callee that consumes the temporary cell
@@ -20,15 +43,7 @@ theorem Source.temporary (src : Source lib) (i : Fin n) (reset : Literal u) :
         (lib (fun j => if j = i then b else ι j)) Q) →
       Triple (Upper (Atom (hsep (pt (.loc (ι i)) w) F))) (wrap ι)
         (Resource (pt (.loc (ι i)) u) (Fusion Q)) := by
-  let args (j : Fin n) (ι : Fin n → Loc) :=
-    if j = i then load (val (.loc (ι i))) else val (.loc (ι j))
-  have arg (j) : Operand (args j) := by
-    by_cases e : j = i
-    · simp only [args,e,↓reduceIte]
-      exact .load (.port i)
-    · simp only [args,e,↓reduceIte]
-      exact .port j
-  obtain ⟨run,code,correct⟩ := src.indirect_frame arg
+  obtain ⟨run,code,correct⟩ := src.via_slot i
   let wrap := fun ι : Fin n → Loc =>
     let p := Value.loc (ι i)
     [cmd| *p := alloc(*p) ;; {run ι} ;; *p := u]
@@ -41,12 +56,12 @@ theorem Source.temporary (src : Source lib) (i : Fin n) (reset : Literal u) :
   apply allocate_then _ _ _ _ (fun _ m => load_cell m)
   intro b
   let θ (j) := if j = i then b else ι j
-  have reads (j f) (m : pt p (.loc b) f) : args j ι f = some (.loc (θ j)) := by
-    by_cases e : j = i
-    · simp only [args,θ,e,↓reduceIte]
-      exact load_one m
-    · simp only [args,θ,e,↓reduceIte,val]
-  have call := (correct ι θ _ reads (localSpec b)).1
+  have call := (frame_rewrite (F := pt p (.loc b)) (d := run ι)
+    (src.program θ) (localSpec b) (by
+      intro f own
+      rw [pt_loc] at own
+      subst f
+      exact correct ι b)).1
   rw [resource_upper_atom,hsep_comm _ (pt p _)] at call
   exact call.bind (reset_slot _ _ _ _)
 

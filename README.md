@@ -505,6 +505,42 @@ at least `n+3` ports for `n` invoices. The code meets this bound.
 The plain service needs only the `n+1` business ports and can leave
 the two caller cells untouched.
 
+### Keeping a joint contract across temporary storage
+
+A [payment review](CSL/CommandReview.lean) may wait forever on an
+unresolved request. Positive requests own a ledger. Rejections and
+unresolved requests have already released it. The whole group must
+produce both decisions. A group consisting entirely of pending requests
+at a particular fresh address cannot supply its own progress proof.
+
+```text
+*q := alloc(*q)
+while **q == unit do skip
+**q := (0 < **q)
+if **q then (free(*q); *q := true)
+       else (free(*q); *q := false)
+```
+
+[Relocation](CSL/CommandRelocate.lean) applies the original contract once.
+For each actual allocation, remove the descriptor from the policy and
+exchange the original and temporary names. All other ports must initially
+be occupied and distinct from the moved port. At entry and return, stored
+pointers must denote occupied cells other than the original port. Heaps
+can differ across executions. A separate cleanup proof reconstructs the
+specified result. [Intake and settlement](CSL/CommandReviewClient.lean)
+compose this review with a replaceable receipt library. Packaging intake
+with review permits replacement before any further command.
+
+[Copy-back](CSL/CommandCopyBack.lean) needs only two branches for flags.
+A table of literals also works with arbitrary choice and silent mismatches.
+An infinite table is a semantic construction. A second owned unit cell
+works for arbitrary data. For the initial heap `p -> (d, unit), d -> unit`
+with different keys, require the first step `*p := alloc(*p)`. Then
+[exact restoration](CSL/CommandOpaqueExit.lean) by some source suffix is
+possible precisely when the interface containing p also declares d.
+Pairs cannot be projected. Extra vacant entries can stay
+[unavailable](CSL/CommandVacant.lean) under a legal policy.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

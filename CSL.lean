@@ -72,6 +72,12 @@ import CSL.CommandPollWorkspace
 import CSL.CommandPollExpanded
 import CSL.CommandPollBatch
 import CSL.CommandPollPorts
+import CSL.CommandRelocate
+import CSL.CommandCopyBack
+import CSL.CommandVacant
+import CSL.CommandOpaqueExit
+import CSL.CommandReview
+import CSL.CommandReviewClient
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control
