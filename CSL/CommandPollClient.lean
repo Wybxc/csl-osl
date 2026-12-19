@@ -57,17 +57,17 @@ private theorem clear :
   rw [hsep_emp] at last
   exact (dispose_upper q x _).bind last
 
-private theorem due_test (b : Bool) (h) (m : due q d L b h) :
-    [operand| if: *d < #(Value.int L) then *q else #false] h = some (.bool b) := by
-  obtain ⟨i,x,rfl,v⟩ := m
-  have flag := load_cell v
-  rw [record,hsep_comm] at v
-  by_cases t : i < L <;> simp [select,less,val,flag,load_cell v,t]
+theorem selected_record {i : Nat} {w : Value Loc} {h} {b} (m : record q d i w h) :
+    selected q d L b h ↔ (if i < L then w else Value.bool false) = .bool b := by
+  have own : ∃ x y, hsep (pt q x) (pt d y) h := ⟨_,_,m⟩
+  have flag := load_cell m
+  rw [record,hsep_comm] at m
+  by_cases e : i < L <;> simp [selected,own,select,less,val,load_cell m,flag,e]
 
 theorem due_selected (b : Bool) (h) (m : due q d L b h) : selected q d L b h := by
-  refine ⟨?_,due_test q d L b h m⟩
-  obtain ⟨i,x,_,t⟩ := m
-  exact ⟨_,_,t⟩
+  obtain ⟨i,x,rfl,v⟩ := m
+  apply (selected_record q d L v).mpr
+  by_cases e : i < L <;> simp [e]
 
 theorem due_disjoint {h : Heap Loc}
     (y : hsep F (due q d L true) h) (n : hsep G (due q d L false) h) : False := by
@@ -77,7 +77,7 @@ theorem due_disjoint {h : Heap Loc}
       test h = some (.bool b) := by
     rw [hsep_comm] at m
     obtain ⟨x,f,u,rfl,p,_⟩ := m
-    exact read.frame u (due_test q d L b _ p)
+    exact read.frame u (due_selected q d L b _ p).2
   have t := (whole F true y).symm.trans (whole G false n)
   cases t
 

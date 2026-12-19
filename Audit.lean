@@ -1355,3 +1355,16 @@ run_cmd do
 #print axioms CSL.Cmd.Poll.cancel_spec
 #print axioms CSL.Cmd.Poll.cancel_guards
 #print axioms CSL.Cmd.Poll.cancel_fault
+
+#print axioms CSL.Cmd.Poll.selected_record
+#print axioms CSL.Cmd.Poll.bounded_source
+#print axioms CSL.Cmd.Poll.bounded_spec
+#print axioms CSL.Cmd.Poll.bounded_iff
+#print axioms CSL.Cmd.Poll.attempt_source
+#print axioms CSL.Cmd.Poll.attempt_spec
+#print axioms CSL.Cmd.Poll.attempt_iff
+#print axioms CSL.Cmd.Poll.replace
+#print axioms CSL.Cmd.Poll.limited_source
+#print axioms CSL.Cmd.Poll.limited_spec
+#print axioms CSL.Cmd.Poll.limited_iff
+#print axioms CSL.Cmd.Poll.limit_retries

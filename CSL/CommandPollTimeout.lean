@@ -58,26 +58,21 @@ theorem timeout_iff {p t : Loc} (ne : p ≠ t) (L : Nat) :
     (spread_sees ⟨_,initial ne⟩) (fun _ => Iff.rfl)
   obtain ⟨x,y,rfl,ok,pending⟩ := plus_iff.mp u
   obtain ⟨cover,hit,_⟩ := plus_upper_iff.mp v
-  have test {i : Nat} {w : Value Loc} {h} (m : record q d i w h) {b}
-      (t : selected q d L b h) : (if i < L then w else Value.bool false) = .bool b := by
-    have flag := load_cell m
-    rw [record,hsep_comm] at m
-    by_cases e : i < L <;> simpa [select,less,val,load_cell m,flag,e] using t.2
   constructor
   · obtain ⟨h,k,m⟩ := lower_upper_atom.mp hit
     rcases k with i|i
-    · have e := test ((ok h).mp i) m
+    · have e := (selected_record q d L ((ok h).mp i)).mp m
       by_cases t : start < L
       · exact t
       · simp [t] at e
-    · have e := test ((pending h).mp i) m
+    · have e := (selected_record q d L ((pending h).mp i)).mp m
       split at e <;> cases e
   · obtain ⟨h,i⟩ := y.live
     have e := upper_atom.mp cover (show (x.union y).has h from .inr i)
     have m := (pending h).mp i
     apply Nat.le_of_not_lt
     intro t
-    rcases e with e|e <;> have u := test m e <;> simp [t] at u
+    rcases e with e|e <;> have u := (selected_record q d L m).mp e <;> simp [t] at u
 
 theorem timeout_not_format {p t : Loc} (ne : p ≠ t) :
     ¬ Triple (Atom (record (.loc p) (.loc t) 0 .unit)) (timeout (.loc p) (.loc t) start stop)

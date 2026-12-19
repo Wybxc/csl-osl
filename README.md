@@ -447,6 +447,25 @@ with the same poller, the two endpoint proofs suffice. For example, a
 poller that either approves at time `s` or leaves an unanswered request
 at time `t` meets the exact contract precisely for `s < L ≤ t`.
 
+### Replacing the retry procedure
+
+The [bounded poller](CSL/CommandPollBounded.lean) stops at counter
+`T`. A whole round at `i < T` offers a retry and exactly the permitted
+answers at that round, possibly none. This gives every permitted
+answer at its actual counter value and the unanswered timeout at
+`T`. The two-decision contract holds exactly when `L ≤ T` and an
+approval is possible strictly before `L`.
+
+In the [concrete replacement](CSL/CommandPollReplacement.lean) the
+service can only tick until opening time `s`. Then it can approve or
+tick. It never writes a refusal. For `s < L ≤ T`, the pending timeout
+supplies the unpaid outcome. After cleanup the whole procedure with
+staged credit can replace the unbounded poller with direct credit
+before any further command. The caller must supply the four initial
+cells. Amounts, balances and extra state may vary together. The
+equality concerns complete outcomes under the original policy.
+Intermediate records, timing and fairness are outside this conclusion.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
