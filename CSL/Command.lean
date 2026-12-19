@@ -26,12 +26,21 @@ def equal (e f : Expr Loc) : Expr Loc := fun h => do
   return .bool (decide (x = y))
 
 /-- Only integers can be supplied to the host arithmetic operation. -/
-def sub (e f : Expr Loc) : Expr Loc := fun h => do
+def arith (op : Int → Int → Int) (e f : Expr Loc) : Expr Loc := fun h => do
   let a ← e h
   let b ← f h
   match a,b with
-  | .int x,.int y => some (.int (x-y))
+  | .int x,.int y => some (.int (op x y))
   | _,_ => none
+
+def sub (e f : Expr Loc) : Expr Loc := arith (· - ·) e f
+
+/-- A conditional expression evaluates only the selected operand. -/
+def select (test yes no : Expr Loc) : Expr Loc := fun h =>
+  match test h with
+  | some (.bool true) => yes h
+  | some (.bool false) => no h
+  | _ => none
 
 def less (e f : Expr Loc) : Expr Loc := fun h => do
   let a ← e h
@@ -44,8 +53,12 @@ inductive ReadOnly : Expr Loc → Prop where
   | val (v) : ReadOnly (val v)
   | load {p} : ReadOnly p → ReadOnly (load p)
   | equal {e f} : ReadOnly e → ReadOnly f → ReadOnly (equal e f)
-  | sub {e f} : ReadOnly e → ReadOnly f → ReadOnly (sub e f)
+  | arith (op) {e f} : ReadOnly e → ReadOnly f → ReadOnly (arith op e f)
+  | select {t e f} : ReadOnly t → ReadOnly e → ReadOnly f → ReadOnly (select t e f)
   | less {e f} : ReadOnly e → ReadOnly f → ReadOnly (less e f)
+
+theorem ReadOnly.sub {e f : Expr Loc} (he : ReadOnly e) (hf : ReadOnly f) :
+    ReadOnly (sub e f) := .arith _ he hf
 
 def skip : Cmd Loc := fun h => pure h
 def diverge : Cmd Loc := fun _ _ _ => False
@@ -85,8 +98,8 @@ def approx (e : Expr Loc) (body : Cmd Loc) : Nat → Cmd Loc
 
 def loop (e : Expr Loc) (body : Cmd Loc) : Cmd Loc := choice (approx e body)
 
-/-- Admission is by construction. In particular, a function of a
-semantic value or a test of the allocator is not a command operation. -/
+/-- Raw construction for the locality proof. Arbitrary literal families
+are allowed here. Use Cmd.Source for the public address interface. -/
 inductive Program : Cmd Loc → Prop where
   | skip : Program skip
   | diverge : Program diverge

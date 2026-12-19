@@ -27,24 +27,52 @@ source module under `CSL/` occurs in the import closure.
 ## Heap commands
 
 A [command](CSL/Command.lean) maps a heap to a collection of heaps
-under a fixed allocator. All data crossing a command boundary reside in
-the heap. The [syntax](CSL/CommandSyntax.lean) uses fixed value parameters
-as names. Every operand reads the state before the command.
+under a fixed allocator. Data crossing a command boundary reside in
+the heap. The [source interface](CSL/CommandSource.lean) declares
+address parameters before building the command. A caller supplies
+their identities when instantiating it. They are neither a variable
+store nor a source of implicit values at a sequencing boundary.
 
 ```lean
-import CSL.CommandCells
+import CSL.CommandArithmetic
 open CSL CSL.Cmd
 
-noncomputable def copyTest {Loc : Type} [InfiniteLoc Loc] (p q r : Value Loc) : Cmd Loc :=
-  [cmd| choose(*p := 0, *p := 1) ;; *q := *p ;; *r := (*p == *q)]
+noncomputable def twiceAt {Loc : Type} [InfiniteLoc Loc] (port : Fin 1 → Loc) : Cmd Loc :=
+  let p := Value.loc (port 0)
+  [cmd| **p := **p + **p]
+
+example {Loc : Type} [InfiniteLoc Loc] : Source (twiceAt (Loc := Loc)) :=
+  indirect_source
 ```
 
-[The proof](CSL/CommandCells.lean) passes both reachable heaps together
-to the comparison. Their first two cells contain either two zeros or two
-ones. Both results occur, and both comparisons succeed. The same
-[Triple](CSL/Triple.lean) and [rules](CSL/Rules.lean) work on either
-state space. Use `Cmd.Program` and `Cmd.ReadOnly` for admission by
-construction. Raw functions alone need not be admissible.
+Only the entry cell is named. Its contents supply the second address,
+which can differ across heaps. Neither read needs a second copy of a
+cell. [Examples](CSL/CommandArithmetic.lean) include aliased loads, a
+conditional with a potentially invalid unselected operand, and an
+arithmetic expression on arbitrary correlated inputs.
+
+* `Cmd.Source` and `Cmd.Operand` require a common construction across
+  **all** instantiations. The [notation](CSL/CommandSyntax.lean) by
+  itself expands to raw denotations. Literal values, including pairs,
+  contain no addresses. Dynamic pointers can be obtained from cells or
+  by allocating into a slot. An [empty interface](CSL/CommandEntry.lean)
+  cannot inspect or change a heap.
+* `Cmd.Program` and `Cmd.ReadOnly` suffice to prove locality. Their
+  unrestricted literal families can encode [lookup tables](CSL/CommandOpacity.lean).
+  A source construction gives these proofs for every instantiation.
+  [Renaming](CSL/CommandRenaming.lean) transports ports, heap and
+  allocator together under an involution. Faults and the entire set
+  of results are preserved. The allocator alone need not be invariant.
+* [Operands](CSL/CommandRead.lean) are deterministic partial functions
+  on one old heap. The [store rule](CSL/CommandUpdate.lean) checks
+  safety for every input and computes the complete image for any
+  context assertion. Ordinary separation and the separating implication
+  suffice to restore the old cell when computing that image.
+* [Client constructions](CSL/CommandClients.lean) cover allocation,
+  retry, copying, comparison, loops and an unbounded numeric choice.
+  [The copy test](CSL/CommandCells.lean) retains both equal pairs
+  through the comparison. [Triple](CSL/Triple.lean) and the
+  [structural rules](CSL/Rules.lean) work on both state spaces.
 
 [Allocation](CSL/CommandAllocation.lean) writes the fresh pointer to an
 existing slot. For `*p := alloc(*p)` the new cell contains the old value

@@ -99,15 +99,46 @@ private theorem probe_program (he : ReadOnly e) : Prog (probe e) := by
     exact ih.seq (.input Prog.read)
   | equal _ _ left right =>
     exact probe_binary left right (fun x y => some (.bool (decide (x = y))))
-  | sub _ _ left right =>
+  | arith op _ _ left right =>
     exact probe_binary left right (fun x y => match x,y with
-      | .int i,.int j => some (.int (i-j))
+      | .int i,.int j => some (.int (op i j))
       | _,_ => none)
+  | @select t e f _ _ _ test yes no =>
+    let next : Value Loc → Comp Loc := fun v =>
+      match v with
+      | .bool true => probe e
+      | .bool false => probe f
+      | _ => probe (fun _ => none)
+    have eq : probe (select t e f) = probe t ;; input next := by
+      funext x a z
+      apply propext
+      rw [probe_use]
+      cases u : t x.2 with
+      | none => simp [probe,select,u]
+      | some v =>
+        cases v with
+        | bool b => cases b <;> simp [probe,select,u,next]
+        | _ => simp [probe,select,u,next]
+    rw [eq]
+    apply test.seq
+    apply Prog.input
+    intro v
+    cases v with
+    | bool b => cases b <;> assumption
+    | _ => exact probe_val none
   | less _ _ left right =>
     exact probe_binary left right (fun x y => match x,y with
       | .int i,.int j => some (.bool (decide (i < j)))
       | _,_ => none)
 
+/-- A successful read-only expression keeps its value on every disjoint
+extension. A failed read can become valid, so there is no converse. -/
+theorem ReadOnly.frame {h g : Heap Loc} {w : Value Loc} (ok : ReadOnly e)
+    (d : h.disj g) (hit : e h = some w) : e (h.join g) = some w := by
+  have sim := (probe_program ok).simulates .allFree (.unit,h) g d (by simp [probe,hit])
+  have run := (sim.1 (y := (w,h)) (by simp [probe,hit])).2
+  cases u : e (h.join g) <;> simp [probe,attach,u] at run ⊢
+  exact run.symm
 
 private theorem operand_program (he : ReadOnly e) (d : Value Loc → Cmd Loc)
     (ok : ∀ v, Prog (lift (d v)))
@@ -202,9 +233,8 @@ private theorem lift_branch (he : ReadOnly e) (u : Prog (lift c)) (v : Prog (lif
   · intro h a z
     cases g : e h <;> simp [branch,val,g]
 
-/-- Every command constructed by the public grammar admits the existing
-simulation proof. The wider class of raw semantic arrows is not a rule
-for constructing commands. -/
+/-- The raw constructors suffice for local simulation, even before
+restricting address names at the source interface. -/
 theorem Program.prog (hc : Program c) : Prog (lift c) := by
   induction hc with
   | skip => exact lift_skip

@@ -43,7 +43,7 @@ theorem countdown (p : Value Loc) (n : Nat) :
     have body : Triple (Atom (pt p (.int (n+1)))) [cmd| *p := (*p - 1)]
         (Atom (pt p (.int n))) := by
       have a := assign emp p (.int (n+1)) (.int n) (e := [operand| *p - 1]) (by
-        intro h m; simp [sub,val,load_cell m])
+        intro h m; simp [sub,arith,val,load_cell m])
       simpa only [hsep_emp] using a
     refine loop_more ?_ body ih
     intro s m

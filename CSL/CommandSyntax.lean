@@ -13,6 +13,9 @@ syntax:max "#false" : operand
 syntax:max "#()" : operand
 syntax:max "(" operand ")" : operand
 syntax:80 "*" operand:80 : operand
+syntax:70 operand:70 " * " operand:71 : operand
+syntax:65 operand:65 " + " operand:66 : operand
+syntax:lead "if: " operand " then " operand " else " operand : operand
 syntax:65 operand:65 " - " operand:66 : operand
 syntax:50 operand:51 " == " operand:51 : operand
 syntax:50 operand:51 " < " operand:51 : operand
@@ -41,6 +44,10 @@ macro_rules
   | `([operand| #()]) => `(val Value.unit)
   | `([operand| ($e:operand)]) => `([operand| $e])
   | `([operand| *$e:operand]) => `(load [operand| $e])
+  | `([operand| $e:operand * $f:operand]) => `(arith (· * ·) [operand| $e] [operand| $f])
+  | `([operand| $e:operand + $f:operand]) => `(arith (· + ·) [operand| $e] [operand| $f])
+  | `([operand| if: $t:operand then $e:operand else $f:operand]) =>
+    `(select [operand| $t] [operand| $e] [operand| $f])
   | `([operand| $e:operand - $f:operand]) => `(sub [operand| $e] [operand| $f])
   | `([operand| $e:operand == $f:operand]) => `(equal [operand| $e] [operand| $f])
   | `([operand| $e:operand < $f:operand]) => `(less [operand| $e] [operand| $f])

@@ -5,6 +5,14 @@ import CSL.CommandRelease
 import CSL.CommandRequery
 import CSL.CommandControl
 import CSL.CommandLoops
+import CSL.CommandUpdate
+import CSL.CommandRead
+import CSL.CommandArithmetic
+import CSL.CommandSource
+import CSL.CommandRenaming
+import CSL.CommandEntry
+import CSL.CommandOpacity
+import CSL.CommandClients
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control
