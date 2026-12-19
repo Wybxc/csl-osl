@@ -9,7 +9,7 @@ namespace CSL.HeapLang
 noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {S : Collect Loc → Prop} {X Y : Collect Loc}
 
-private theorem lift_basis {f : Comp Loc} {u : Nat → Var → Expr Loc}
+theorem lift_basis {f : Comp Loc} {u : Nat → Var → Expr Loc}
     (basis : ∀ x a z, f x a z ↔
       ∃ i, Below (fromInput (u i)) f ∧ fromInput (u i) x a z)
     (X : Collect Loc) (ok : ¬ observe X none) (z) :
@@ -194,6 +194,45 @@ theorem single_let {e : Var → Expr Loc} (ok : Triple P (fromInput e) (fun _ =>
   obtain ⟨_,factor,_⟩ := let_pair k
   rw [factor] at v ⊢
   exact (test _ _).mp u _ Q v
+
+
+/-- Fixed in advance, countably many ordinary tests determine all
+postcondition implications between two individual legal collections.
+The tests are programs, not individual Boolean questions. -/
+theorem countable_observations (Loc : Type) [InfiniteLoc Loc] :
+    ∃ b : Nat → Var → Expr Loc, ∀ {X Y : Collect Loc} {r s}, Sees X r → Sees Y s →
+      ((∀ i Q, Sat (observe (extend (fromInput (b i)) X)) Q →
+        Sat (observe (extend (fromInput (b i)) Y)) Q) ↔
+       ∀ (k : Var → Expr Loc) Q, Sat (observe (extend (fromInput k) X)) Q →
+        Sat (observe (extend (fromInput k) Y)) Q) := by
+  obtain ⟨u,basis⟩ := unary_basis Loc
+  let tests := fun (i : Nat) (_ : Unit) => u i
+  let number := fun _ : Unit => 0
+  let b := fun i => survey number (tests i)
+  refine ⟨b,?_⟩
+  intro X Y r s hx hy
+  refine ⟨?_,fun h i => h (b i)⟩
+  intro h k Q p
+  let S := fun Z => X = Z
+  have legal : ∀ Z, S Z → ∃ r, Sees Z r := by rintro Z hZ; rw [← show X = Z from hZ]; exact ⟨r,hx⟩
+  have m : saturate (fun c => ∃ i, c = fromInput (b i)) S Y := by
+    rintro _ ⟨i,rfl⟩ R t; exact h i R (t X rfl)
+  have same : observe (extend (fromInput k) X) = observe (extend (fromInput k) Y) := by
+    funext z; apply propext
+    rw [lift_basis (basis k) X hx.safe,lift_basis (basis k) Y hy.safe]
+    apply exists_congr; intro i
+    apply and_congr_right; intro d
+    have safe : ∀ j Z, S Z → ¬ observe (extend (fromInput (tests i j)) Z) none := by
+      intro _ Z hZ; rw [← show X = Z from hZ]; intro bad
+      obtain ⟨_,v,_⟩ := p
+      exact v.safe ((lift_basis (basis k) X hx.safe none).mpr ⟨i,d,bad⟩)
+    have valid := survey_valid legal number (tests i) safe
+    obtain ⟨Z,hZ,e⟩ := saturate_iff.mp m _ ⟨i,rfl⟩ valid
+    rw [← show X = Z from hZ] at e
+    obtain ⟨_,v,_⟩ := valid _ rfl
+    exact iff_of_eq (congrFun (survey_decode (number := number)
+      (fun _ _ _ => rfl) (tests i) v.safe e ()) z)
+  rw [← same]; exact p
 
 end
 end CSL.HeapLang

@@ -128,5 +128,37 @@ theorem survey_replay {S : Collect Loc → Prop} (legal : ∀ X, S X → ∃ r, 
   obtain ⟨_,g,_⟩ := survey_valid legal number tests safe X p
   exact ⟨X,p,survey_decode inj tests g.safe e⟩
 
+
+/-- Equality in every selected coordinate, and on the input for the
+progress branch, suffices even if some branches fault or are silent. -/
+theorem survey_congr (number : I → Nat) (tests : I → Var → Expr Loc)
+    (base : observe X = observe Y)
+    (same : ∀ i, observe (extend (fromInput (tests i)) X) =
+      observe (extend (fromInput (tests i)) Y)) :
+    observe (extend (fromInput (survey number tests)) X) =
+      observe (extend (fromInput (survey number tests)) Y) := by
+  have dist (fs : Option I → Comp Loc) (M : Collect Loc) (z) :
+      observe (extend (choice fs) M) z ↔ ∃ i, observe (extend (fs i) M) z := by
+    simp only [observe,extend_apply,Outcome.bind_mem,choice]
+    constructor
+    · rintro ⟨a,b|⟨x,h,i,m⟩⟩
+      · exact ⟨none,a,.inl b⟩
+      · exact ⟨i,a,.inr ⟨x,h,m⟩⟩
+    · rintro ⟨i,a,b|⟨x,h,m⟩⟩
+      · exact ⟨a,.inl b⟩
+      · exact ⟨a,.inr ⟨x,h,i,m⟩⟩
+  have direct (e : Value Loc → Value Loc) {M N : Collect Loc} (h : observe M = observe N) :
+      observe (extend (CSL.ret e) M) = observe (extend (CSL.ret e) N) := by
+    have t : Blind (CSL.ret e) := fun _ _ _ => rfl
+    rw [t.observe_bind,t.observe_bind,h]
+  rw [survey_code]; funext z; apply propext
+  rw [dist,dist]
+  apply exists_congr
+  intro i
+  cases i with
+  | none => exact Iff.of_eq (congrFun (direct (fun _ => .unit) base) z)
+  | some i =>
+    simp only [extend_seq,direct _ (same i)]
+
 end
 end CSL.HeapLang

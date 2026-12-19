@@ -294,6 +294,16 @@ nonempty set of test policies at its row. A single replacement must
 give the same union of replies simultaneously for every body safe on
 the tested policies at that row. Individual bodies may be silent.
 
+[Borrowing and releasing a cell n times](CSL/Borrow.lean) returns a
+list of dangling identities alongside the input. This public test
+defines a precise information bound. A computation factors through it
+and a policy-blind semantic suffix exactly when each reply or fault
+has evidence from at most n offers at the initial heap. The bounds
+are [strict](CSL/BorrowTests.lean). For n positive the test policies
+must realize every nonempty fresh set of size at most n exactly at each
+heap. Two disjoint families can do this, so even a coarsest observation
+need not select a least family of testing policies.
+
 ### Can one observation explain another?
 
 For [complete outcomes](CSL/Factor.lean), suppose two arbitrary inputs
@@ -434,6 +444,24 @@ the original value and the reply. It does not assume a public cut.
 The selection of safe experiments and the postcondition are relative
 to the reference. This uses the language's arbitrary choice and general
 group predicates. It gives no finite or computable testing procedure.
+
+### What if experiments must be fixed in advance?
+
+Count one unary program as a test and allow every ordinary postcondition
+on it. To transfer common observations from any **finite** family of
+legal indexed collections to a candidate, [countably many fixed tests
+suffice](CSL/ProbeBasis.lean). One distinguishing coordinate per
+reference can be combined in a single finite choice. For arbitrary
+families, selections indexed by all subsets of the naturals suffice.
+
+Both bounds are [sharp](CSL/ProbeTests.lean). On just [two fixed
+visible rows](CSL/Replace.lean), no finite list works even for one
+reference. A countable sequence of references can already force a
+sufficient test family to realize every subset of the naturals as a
+failure pattern. The proof uses the frame simulation and pointer
+equality. These bounds concern fixed tests on collections. A countable
+basis still suffices to represent the behavior of **one** collection,
+provided its joint information is retained.
 
 ### Substitution inside a choice
 

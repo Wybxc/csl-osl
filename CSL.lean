@@ -32,6 +32,8 @@ import CSL.FutureCases
 import CSL.Result
 import CSL.HandleScope
 import CSL.JointTests
+import CSL.ProbeBasis
+import CSL.ProbeTests
 import CSL.BranchClients
 import CSL.Notification
 import CSL.Finalization
@@ -42,3 +44,4 @@ import CSL.Unvisited
 import CSL.PublicPolicies
 import CSL.FactorCases
 import CSL.FactorBounds
+import CSL.BorrowTests
