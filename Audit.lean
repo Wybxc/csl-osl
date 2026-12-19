@@ -969,3 +969,25 @@ run_cmd do
 #print axioms CSL.Cmd.four_results
 #print axioms CSL.Cmd.match_program
 #print axioms CSL.Cmd.four_program
+
+#print axioms CSL.seq_single
+#print axioms CSL.Cmd.dispose
+#print axioms CSL.Cmd.dispose_upper
+#print axioms CSL.Cmd.dispose_unrestricted_fails
+#print axioms CSL.Cmd.probe_program
+#print axioms CSL.Cmd.probe_eval
+#print axioms CSL.Cmd.probe_cell
+#print axioms CSL.Cmd.probe_prefer
+#print axioms CSL.Cmd.probe_slot
+#print axioms CSL.Cmd.overwrite
+#print axioms CSL.Cmd.release_and_clear
+#print axioms CSL.Cmd.sep_cell_image
+#print axioms CSL.Cmd.probe_no_common
+#print axioms CSL.Cmd.probe_then
+#print axioms CSL.Cmd.recheck_program
+#print axioms CSL.Cmd.recheck_contract
+#print axioms CSL.Cmd.recheck_hit
+#print axioms CSL.Cmd.recheck_common
+#print axioms CSL.Cmd.recheck_no_cut
+#print axioms CSL.Cmd.recheck_mixed
+#print axioms CSL.Cmd.recheck_not_independent

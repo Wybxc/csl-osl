@@ -6,6 +6,12 @@ variable {Loc : Type} [InfiniteLoc Loc] {c k : Comp Loc}
 
 def attach (x : Row Loc) (f : Heap Loc) : Row Loc := (x.1, x.2.join f)
 
+theorem seq_single {S : Type} {c : Comp Loc S} {x y : S} {a : Allocator Loc}
+    (k : Comp Loc S) (e : ∀ z, c x a z ↔ z = some y) (z) :
+    (c ;; k) x a z ↔ k y a z := by
+  change (c x a >>= fun w => k w a) z ↔ _
+  simp only [Outcome.bind_mem,e,reduceCtorEq,and_false,false_or,Option.some.injEq,exists_eq_left]
+
 theorem seq_normal {S : Type} {c k : Comp Loc S} {x y : S} {a : Allocator Loc} :
     (c ;; k) x a (some y) ↔ ∃ t, c x a (some t) ∧ k t a (some y) :=
   Outcome.normal (c x a) (fun t => k t a) y

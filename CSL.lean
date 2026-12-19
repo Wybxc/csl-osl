@@ -1,6 +1,8 @@
 import CSL.CommandCells
 import CSL.CommandMatch
 import CSL.CommandAllocation
+import CSL.CommandRelease
+import CSL.CommandRequery
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

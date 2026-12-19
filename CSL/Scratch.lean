@@ -9,11 +9,6 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {x y : Row Loc} {a : Allocator Loc} {c k : Comp Loc}
   {P Q : Ctx Loc}
 
-theorem seq_single (k : Comp Loc) (e : ∀ z, c x a z ↔ z = some y) (z) :
-    (c ;; k) x a z ↔ k y a z := by
-  change (c x a >>= fun w => k w a) z ↔ _
-  simp only [Outcome.bind_mem,e,reduceCtorEq,and_false,false_or,Option.some.injEq,exists_eq_left]
-
 /-- A raw calculation shared by the two public pointer clients.
 The response function only describes the denotation of the last step. -/
 theorem alloc_free_eval (init : Value Loc) (reply : Value Loc → Value Loc)

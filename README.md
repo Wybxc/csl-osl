@@ -63,6 +63,18 @@ branches: allowing two witnesses in the intermediate assertion also admits
 the two mismatches alone. The file proves both the weaker contract's
 limitation and a branch-by-branch rule that preserves the common witness.
 
+[Disposal](CSL/CommandRelease.lean) removes the pointee. A dangling
+pointer in the slot can still prevent even a common product. Clearing
+the slot restores an independent product. The exact disposal rule keeps
+only those remainders that could coexist with the disposed cell.
+
+[Retrying a library](CSL/CommandRequery.lean) restores the input heap
+before calling the same implementation again. A single ordinary slot
+contract suffices for the whole client to have a common successful result.
+For the allocation-and-release implementation, no predicate of visible
+heap groups suffices as a cut just after the first call. The only pointer
+observation is equality. Other outcomes need not form a product.
+
 ## Value-returning expressions
 
 Import `CSL.HeapSyntax` and open `CSL.HeapLang`. The following example is
