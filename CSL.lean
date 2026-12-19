@@ -94,6 +94,13 @@ import CSL.CommandReviewVariants
 import CSL.CommandReviewReserved
 import CSL.CommandReviewVacant
 import CSL.CommandReviewSlot
+import CSL.CommandSlotContents
+import CSL.CommandReviewReuse
+import CSL.CommandReceiptRetry
+import CSL.CommandReceiptReset
+import CSL.CommandReceiptRepair
+import CSL.CommandReceiptLog
+import CSL.CommandReceiptEvidence
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

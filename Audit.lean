@@ -1501,3 +1501,35 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.reserved_common_iff
 
 #print axioms CSL.Cmd.Settlement.local_issue
+
+#print axioms CSL.Cmd.resource_left
+#print axioms CSL.Cmd.beside_cell
+#print axioms CSL.Cmd.add_cell
+#print axioms CSL.Cmd.slot_policy
+#print axioms CSL.Cmd.old_slot_iff
+#print axioms CSL.Cmd.write_old_slot
+#print axioms CSL.Cmd.write_slot_iff
+#print axioms CSL.Cmd.write_then_iff
+#print axioms CSL.Cmd.initialize_slot
+#print axioms CSL.Cmd.initialize_iff
+#print axioms CSL.Cmd.Settlement.stamp_read
+#print axioms CSL.Cmd.Settlement.reuse_status
+#print axioms CSL.Cmd.Settlement.delay_reused
+#print axioms CSL.Cmd.Settlement.retryReceipt_source
+#print axioms CSL.Cmd.Settlement.retry_client_source
+#print axioms CSL.Cmd.Settlement.retry_after_publish
+#print axioms CSL.Cmd.Settlement.after_publication
+#print axioms CSL.Cmd.Settlement.retry_receipt_eval
+#print axioms CSL.Cmd.Settlement.retry_receipt_hit
+#print axioms CSL.Cmd.Settlement.different_offers
+#print axioms CSL.Cmd.Settlement.retry_receipt_iff
+#print axioms CSL.Cmd.Settlement.retry_repaired
+#print axioms CSL.Cmd.Settlement.repaired_source
+#print axioms CSL.Cmd.Settlement.no_publication_cut
+#print axioms CSL.Cmd.Settlement.logRetry_source
+#print axioms CSL.Cmd.Settlement.log_retry_eval
+#print axioms CSL.Cmd.Settlement.log_three
+#print axioms CSL.Cmd.Settlement.log_hit
+#print axioms CSL.Cmd.Settlement.log_repaired
+#print axioms CSL.Cmd.Settlement.log_iff
+#print axioms CSL.Cmd.Settlement.logged_clients

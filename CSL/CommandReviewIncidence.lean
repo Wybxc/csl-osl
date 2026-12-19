@@ -8,19 +8,19 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {q r t : Loc} {k : Int} {h : Heap Loc}
   {s : Group (Heap Loc)} {X : Collect Loc (Heap Loc)} {P : HCtx Loc} {c : Cmd Loc}
 
-theorem framed_decision (m : Resource (pt (.loc t) .unit)
+theorem framed_decision {old : Value Loc} (m : Resource (pt (.loc t) old)
     (Plus (Atom (decision (.loc q) (.loc r) k true))
       (Atom (decision (.loc q) (.loc r) k false))) s) (i : s.has h) :
-    ∃ v, hsep (decision (.loc q) (.loc r) k v) (pt (.loc t) .unit) h := by
+    ∃ v, hsep (decision (.loc q) (.loc r) k v) (pt (.loc t) old) h := by
   obtain ⟨u,p,part,_⟩ := m
   obtain ⟨y,f,d,rfl,a,b⟩ := part h i
   obtain ⟨v,e⟩ := (decision_cases p y).mp a
   exact ⟨v,y,f,d,rfl,e,b⟩
 
-theorem framed_present (m : Resource (pt (.loc t) .unit)
+theorem framed_present {old : Value Loc} (m : Resource (pt (.loc t) old)
     (Plus (Atom (decision (.loc q) (.loc r) k true))
       (Atom (decision (.loc q) (.loc r) k false))) s) (v : Bool) :
-    ∃ g, s.has g ∧ hsep (decision (.loc q) (.loc r) k v) (pt (.loc t) .unit) g := by
+    ∃ g, s.has g ∧ hsep (decision (.loc q) (.loc r) k v) (pt (.loc t) old) g := by
   obtain ⟨u,p,_,give⟩ := m
   obtain ⟨y,i,a⟩ := decision_present p v
   obtain ⟨f,d,b,j⟩ := give y i

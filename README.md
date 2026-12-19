@@ -613,6 +613,33 @@ before any suffix. The other guarantees the whole receipt product.
 [Removing the cell](CSL/CommandReviewVacant.lean) lets a legal allocator
 offer that address. The respective standalone tests then fail.
 
+### Can the status slot still contain data from the previous request?
+
+[One fixed initial value suffices](CSL/CommandSlotContents.lean) when
+a local call is followed by an assignment to the slot from a defined
+local expression. In the proof, each occurrence carries a policy adjusted
+to the old contents. The rule supports arbitrary whole-group postconditions
+through that write. Clearing the receipt after the write is safe too, so
+[publication](CSL/CommandReviewReuse.lean) has the same public contracts
+with a unit slot and with arbitrary old data correlated with the input.
+
+A [retry](CSL/CommandReceiptRetry.lean) can expose the difference.
+The caller releases the receipt and resets the slot to unit. If the
+receipt had reused the ledger address it asks for another cell at the
+restored allocation heap. A possible repeat is guaranteed only if the
+reset [matches the initial value](CSL/CommandReceiptReset.lean).
+There is no cut using only the visible heap group after publication.
+[One additional write](CSL/CommandReceiptRepair.lean) after review and
+before issuance restores the guarantee. This earlier cut uses the
+reviewer's original contract.
+
+The [three-way log](CSL/CommandReceiptLog.lean) distinguishes no attempt
+from actual success and failure. All three can occur under one policy.
+A [conditional postcondition](CSL/CommandReceiptEvidence.lean) requires
+any nonempty group of attempted retries to contain a real success and
+accounts for every live cell. The same initial-value criterion and the
+same repair work for this stronger test.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

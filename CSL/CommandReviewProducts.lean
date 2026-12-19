@@ -56,16 +56,16 @@ theorem veto_common (qt : q ≠ t) (r : Loc) (k : Int) :
     ((review_positive x y k).bind (veto_yes x y k))
 
 /-- A real framed request gives a real three-state group. -/
-theorem review_group (qr : q ≠ r) (qt : q ≠ t) (rt : r ≠ t) (k : Int) :
-    ∃ s, Resource (pt (.loc t) .unit) (reviews (.loc q) (.loc r) k) s := by
+theorem review_group (qr : q ≠ r) (qt : q ≠ t) (rt : r ≠ t) (k : Int) (old : Value Loc := .unit) :
+    ∃ s, Resource (pt (.loc t) old) (reviews (.loc q) (.loc r) k) s := by
   let x := Value.loc q
   let y := Value.loc r
   let z := Value.loc t
   have check := frame ((intake_spec x y k).strengthen
-    (upper_unique (cell_unique _ _ (pt_unique _ _)))) (intake_program x y) (pt z .unit)
+    (upper_unique (cell_unique _ _ (pt_unique _ _)))) (intake_program x y) (pt z old)
   rw [resource_upper_atom,hsep_comm] at check
-  let h := ((Heap.cell r (.int k)).put q (some .unit)).put t (some .unit)
-  have i : hsep (pt z .unit) (request x y k) h := by
+  let h := ((Heap.cell r (.int k)).put q (some .unit)).put t (some old)
+  have i : hsep (pt z old) (request x y k) h := by
     refine cell_intro ?_ (cell_intro (Heap.get_other _ _ qr) (by simp [y]))
     simp [Heap.cell,Heap.get_other _ _ qt.symm,Heap.get_other _ _ rt.symm]
   obtain ⟨s,_,m⟩ := check.test .allFree h (upper_atom.mpr (by rintro _ rfl; exact i))
