@@ -18,7 +18,7 @@ def future (K : Comp Loc → Prop) (X : Collect Loc) :
     {k // K k} → Outcome (Row Loc) := fun k z =>
   observe (extend k.val X) none ∨ observe (extend k.val X) z
 
-private theorem sat_normalize (P : Ctx Loc) :
+theorem sat_normalize (P : Ctx Loc) :
     Sat (fun z => m none ∨ m z) P ↔ Sat m P := by
   constructor
   · rintro ⟨r,h,p⟩
@@ -48,17 +48,8 @@ theorem future_step (closed : ∀ {f g}, K f → K g → K (f ;; g))
 The empty family is included. -/
 theorem future_union (K : Comp Loc → Prop) (X : I → Collect Loc) :
     future K (fun a z => ∃ i, X i a z) = fun k z => ∃ i, future K (X i) k z := by
-  have union (c : Comp Loc) (z) :
-      observe (extend c (fun a u => ∃ i, X i a u)) z ↔ ∃ i, observe (extend c (X i)) z := by
-    have u := ((extend_iff _).mp ⟨c,rfl⟩).2.1 I X
-    constructor
-    · rintro ⟨a,h⟩
-      obtain ⟨i,m⟩ := (u a z).mp h
-      exact ⟨i,a,m⟩
-    · rintro ⟨i,a,m⟩
-      exact ⟨a,(u a z).mpr ⟨i,m⟩⟩
   funext k z
-  simp only [future,union,exists_or]
+  simp only [future,observe_union,exists_or]
 
 private theorem member_test (ok : ¬ m none) (y : Row Loc) :
     Sat m (Lower (AtRow y)) ↔ m (some y) := by
@@ -69,7 +60,7 @@ private theorem member_test (ok : ¬ m none) (y : Row Loc) :
     let r : Cap Loc := ⟨fun v => m (some v),y,e⟩
     exact ⟨r,⟨ok,fun _ => Iff.rfl⟩,lower_atRow.mpr e⟩
 
-private theorem normalize_eq (safety : m none ↔ n none)
+theorem normalize_eq (safety : m none ↔ n none)
     (obs : ∀ P, Sat m P ↔ Sat n P) :
     (fun z => m none ∨ m z) = fun z => n none ∨ n z := by
   by_cases h : m none

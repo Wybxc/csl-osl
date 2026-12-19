@@ -195,10 +195,8 @@ theorem finite_strict (Loc : Type) [InfiniteLoc Loc] :
       have same (h p) : b.offers h p ↔ a.offers h p := by rw [← iff,← iff,e]
       exact ne (Allocator.eq_of_incl (fun _ _ m => (same ..).mp m) (fun _ _ m => (same ..).mpr m))
     · intro k d
-      have eval (c) : observe (extend k (X c)) = k x c := by
-        funext z
-        simp [observe,extend_apply,Outcome.bind_mem,X,x,fixed,Group.one,and_assoc]
-      rw [eval,eval,eq k d]
+      unfold X
+      rw [observe_fixed_one,observe_fixed_one,eq k d]
   · refine ⟨a,one,?_⟩
     intro k d P Q t
     refine Tests.complete ?_ d.finite_evidence (D := Allocator.FiniteExtras) (fun _ => id)

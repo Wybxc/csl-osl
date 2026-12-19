@@ -288,6 +288,34 @@ are strict overestimates for generated programs. In particular one
 fixed single-valued policy can be dropped from that family while
 preserving all ordinary contracts.
 
+For the [public unary language](CSL/PublicPolicies.lean) a family of
+test policies suffices exactly when each source can be replaced by a
+nonempty set of test policies at its row. A single replacement must
+give the same union of replies simultaneously for every body safe on
+the tested policies at that row. Individual bodies may be silent.
+
+### Can one observation explain another?
+
+For [complete outcomes](CSL/Factor.lean), suppose two arbitrary inputs
+giving the same visible result after `f` always give the same visible
+result after `c`. This is equivalent to an indexed equation
+`c = f ;; g` with a policy-independent semantic suffix `g`. For a
+specific precondition and a valid first stage, compare observations
+on its Fusion to obtain equality of visible results on the original
+entrances.
+
+For [ordinary assertion satisfaction](CSL/FactorTests.lean) on a domain
+closed under nonempty unions, it suffices to translate each single-row
+membership test separately, pointwise on actual inputs. One common
+blind suffix then translates every postcondition. On arbitrary domains
+the [exact criterion](CSL/FactorBounds.lean) uses a shared safety bound
+and one hit per requested row. It also gives a canonical construction.
+The suffix need not be expressible as a program.
+
+[Two clients](CSL/FactorCases.lean) distinguish interpreting a joint
+reply from running a suffix, and finding an alternative factorization
+from establishing a cut for the original library.
+
 ### How expressive must the intermediate assertion be?
 
 Fix the suffix and desired postcondition. Permit arbitrary entrances

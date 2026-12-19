@@ -38,6 +38,18 @@ theorem fixed_sees (a : Allocator Loc) (r : Cap Loc) : Sees (fixed a r) r := by
       exact hy
     · exact fun h => ⟨a,rfl,x,h,rfl⟩
 
+/-- A singleton at one source recovers the complete pointwise outcome,
+even in the presence of faults. -/
+theorem observe_fixed_one (k : Comp Loc) (a : Allocator Loc) (x : Row Loc) :
+    observe (extend k (fixed a (Group.one x))) = k x a := by
+  funext z; apply propext
+  constructor
+  · rintro ⟨b,t⟩
+    rcases (Outcome.bind_mem ..).mp t with ⟨_,_,_,_,q⟩|⟨_,⟨rfl,_,rfl,q⟩,v⟩
+    · cases q
+    · cases Option.some.inj q; exact v
+  · exact fun t => ⟨a,(Outcome.bind_mem ..).mpr (.inr ⟨x,⟨rfl,x,rfl,rfl⟩,t⟩)⟩
+
 theorem fixed_exit {a : Allocator Loc} {r s : Cap Loc}
     (h : Sees (extend c (fixed a r)) s) (y : Row Loc) :
     s.has y ↔ ∃ x, r.has x ∧ c x a (some y) := by

@@ -68,5 +68,18 @@ theorem extend_injective {c k : Comp Loc} (e : extend c = extend k) : c = k := b
   simp only [extend,pure_bind] at t
   exact t
 
+/-- Any family of inputs, including an empty one, may be observed
+by taking the union after the call. -/
+theorem observe_union {I : Type} (c : Comp Loc) (U : I → Collect Loc) (z) :
+    observe (extend c (fun a w => ∃ i, U i a w)) z ↔
+      ∃ i, observe (extend c (U i)) z := by
+  have e := ((extend_iff _).mp ⟨c,rfl⟩).2.1 I U
+  constructor
+  · rintro ⟨a,m⟩
+    obtain ⟨i,h⟩ := (e a z).mp m
+    exact ⟨i,a,h⟩
+  · rintro ⟨i,a,h⟩
+    exact ⟨a,(e a z).mpr ⟨i,h⟩⟩
+
 end
 end CSL

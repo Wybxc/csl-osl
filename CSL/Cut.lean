@@ -53,19 +53,30 @@ theorem cut_iff : HasCut P f g Q ↔ Triple P (f ;; g) Q ∧ StableCut P f g Q :
 
 def Blind (g : Comp Loc) := ∀ x a b, g x a = g x b
 
+/-- Extending by a blind suffix commutes with observing. Faults,
+silence and arbitrary sharing of a policy are included. -/
+theorem Blind.observe_bind (d : Blind g) (X : Collect Loc) :
+    observe (extend g X) = (observe X >>= fun y => g y .allFree) := by
+  funext z; apply propext
+  rw [Outcome.bind_mem]
+  constructor
+  · rintro ⟨a,h⟩
+    rcases (Outcome.bind_mem ..).mp h with ⟨e,b⟩|⟨x,m,k⟩
+    · exact .inl ⟨e,a,b⟩
+    · exact .inr ⟨x,⟨a,m⟩,by rw [d x .allFree a]; exact k⟩
+  · rintro (⟨e,a,b⟩|⟨x,⟨a,m⟩,k⟩)
+    · exact ⟨a,(Outcome.bind_mem ..).mpr (.inl ⟨e,b⟩)⟩
+    · exact ⟨a,(Outcome.bind_mem ..).mpr (.inr ⟨x,m,by rw [d x a .allFree]; exact k⟩)⟩
+
 theorem Blind.obs (h : Blind g) {X Y : Collect Loc} {r : Cap Loc}
     (a : Sees X r) (b : Sees Y r) :
     observe (extend g X) = observe (extend g Y) := by
-  have one {A B : Collect Loc} (m : Sees A r) (n : Sees B r) (z) :
-      observe (extend g A) z → observe (extend g B) z := by
-    rintro ⟨u,p⟩
-    rcases (Outcome.bind_mem (A u) (fun x => g x u) z).mp p with ⟨_,bad⟩|⟨x,q,t⟩
-    · exact False.elim (m.safe ⟨u,bad⟩)
-    · obtain ⟨v,w⟩ := origin n (seen m q)
-      exact ⟨v,(Outcome.bind_mem (B v) (fun x => g x v) z).mpr
-        (.inr ⟨x,w,by rw [← h x u v]; exact t⟩)⟩
-  funext z
-  exact propext ⟨one a b z,one b a z⟩
+  have e : observe X = observe Y := by
+    funext z; apply propext
+    cases z with
+    | none => exact iff_of_false a.safe b.safe
+    | some x => exact (a.mem x).trans (b.mem x).symm
+  rw [h.observe_bind,h.observe_bind,e]
 
 theorem Triple.cut_of_blind (t : Triple P (f ;; g) Q) (b : Blind g) :
     HasCut P f g Q := by
