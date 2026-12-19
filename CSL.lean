@@ -81,6 +81,14 @@ import CSL.CommandReviewClient
 import CSL.CommandReviewStamp
 import CSL.CommandReviewRequirement
 import CSL.CommandReviewCases
+import CSL.CommandOptional
+import CSL.CommandReviewPublish
+import CSL.CommandReceiptProduct
+import CSL.CommandReviewIncidence
+import CSL.CommandReviewTest
+import CSL.CommandReviewLocal
+import CSL.CommandReviewCommon
+import CSL.CommandReviewProducts
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

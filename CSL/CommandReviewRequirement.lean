@@ -85,7 +85,7 @@ private theorem owner_outputs (qr : q ≠ r) (made : Program c)
     exact ⟨y,made.offer_mono sub run,what⟩
   · exact (diff offer).elim
 
-private theorem decision_one {v : Bool}
+theorem decision_one {v : Bool}
     (m : decision (.loc q) (.loc r) k v h) (u : decision (.loc q) (.loc r) k v g) :
     h = g := by
   cases v

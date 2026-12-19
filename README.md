@@ -563,6 +563,39 @@ for a two-triple proof of the veto client's guarantee. Including intake
 makes both providers sufficient. The result concerns this cut and this
 particular client observation.
 
+### When can every receipt carry both decisions?
+
+[Publication](CSL/CommandReviewPublish.lean) copies the decision to a
+caller slot t, then clears the receipt while keeping its handle. The two
+regions now have [ordinary heap splits](CSL/CommandReceiptProduct.lean).
+The caller can ask for one receipt with both statuses, or for the entire
+output to be a product of blank receipts and the two status cells.
+
+Take distinct review, ledger and status addresses. The reviewer obeys
+the joint review contract and t is outside its declared interface.
+Both client requirements have exact tests stated solely on the library.
+
+* [Some receipt](CSL/CommandReviewCommon.lean) requires the positive-score
+  input to produce both decisions.
+* [Every receipt](CSL/CommandReviewLocal.lean) requires a test on any
+  nonempty subset of the review group. Run `choose(review, skip)` and
+  filter for the decision format. A nonempty slice must equal the entire
+  decision set. The [extra branch](CSL/CommandOptional.lean) supplies
+  progress in this test alone. It cannot contribute to the filtered set.
+
+For the [full product](CSL/CommandReviewIncidence.lean), any occurrence
+that returns must offer both decisions under its own policy. A legal
+assignment of policies can isolate one of its addresses by avoiding that
+address everywhere else. The [test with t present](CSL/CommandReviewTest.lean)
+also applies when the library can name t. Pulling the test back to the
+standalone library uses an injective address placement.
+
+The [checked clients](CSL/CommandReviewProducts.lean) distinguish all
+three levels. Plain review can miss a common receipt. A veto guarantees
+one but can leave other receipts unmatched. Including intake guarantees
+the whole product for any conforming reviewer. These are properties of
+the final output. The code changes t, so t is a frame only during review.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
