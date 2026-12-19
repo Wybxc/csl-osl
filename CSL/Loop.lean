@@ -108,6 +108,24 @@ theorem loop_step {x : Row V} (e : b x.1 = true) (a : Allocator V) (y : Row V) :
 def Preserves (p : V → HProp V) (b : V → Bool) (c : Comp V) :=
   ∀ x, row p x → b x.1 = true → ∀ a z, c x a z → ∃ y, z = some y ∧ row p y
 
+/-- The skip choice is used only in the proof. It supplies progress on
+a row whose body might have no outcome. It cannot hide a fault. -/
+theorem preserves_iff_skip :
+    Preserves p b c ↔
+    Triple (Upper (Atom fun v h => p v h ∧ b v = true))
+      (either c (ret id)) (Upper (Atom p)) := by
+  have skip : Triple (Upper (Atom fun v h => p v h ∧ b v = true))
+      (ret id) (Upper (Atom p)) := by
+    apply (Triple.identity _).weaken
+    intro r u; exact upper_atom.mpr (fun _ h => (upper_atom.mp u h).1)
+  rw [skip.either_iff_bound]
+  constructor
+  · intro t _ u x h
+    exact t x (upper_atom.mp u h).1 (upper_atom.mp u h).2
+  · intro ub x hx e
+    exact ub (r := Group.one x) (upper_atom.mpr (by rintro _ rfl; exact ⟨hx,e⟩))
+      (x := x) rfl
+
 def exitTest (p : V → HProp V) (b : V → Bool) : V → HProp V :=
   fun v h => p v h ∧ b v = false
 
@@ -164,6 +182,53 @@ theorem Triple.whileRule
     exact (triple_upper_atom_iff.mp step).1 (r := Group.one x)
       (upper_atom.mpr (by rintro _ rfl; exact ⟨hx,e⟩)) (x := x) rfl a z u
   exact (loop_progress_iff h init).mpr live
+
+/-- Only one subfamily has to make progress. The nonempty subfamily may
+change from step to step. Restrict the actual indexed execution each time
+so the same allocator is used throughout a run. -/
+theorem Triple.while_descent {lt : I → I → Prop} (wf : WellFounded lt)
+    (A : I → Ctx V) (init : P ⊢ᶜ Upper (Atom p))
+    (keep : Triple (Upper (Atom fun v h => p v h ∧ b v = true))
+      (CSL.either c (CSL.ret id)) (Upper (Atom p)))
+    (start : P ⊢ᶜ fun r => Lower (Upper (Atom (guardAt b false))) r ∨
+      ∃ i, Lower (A i) r)
+    (move : ∀ i, Triple (Both (A i) (Upper (Atom (guardAt b true)))) c
+      (fun r => Lower (Upper (Atom (guardAt b false))) r ∨
+        ∃ j, lt j i ∧ Lower (A j) r)) :
+    Triple P (loop b c) (Upper (Atom (exitTest p b))) := by
+  apply ((preserves_iff_skip.mpr keep).bound init).triple
+  have stop {X r} (h : Sees X r) (u : Lower (Upper (Atom (guardAt b false))) r) :
+      ∃ y, observe (extend (loop b c) X) (some y) := by
+    obtain ⟨x,hx,e⟩ := lower_upper_atom.mp u
+    obtain ⟨a,ha⟩ := origin h hx
+    exact ⟨x,a,step.mpr ⟨x,ha,(loop_done e a _).mpr rfl⟩⟩
+  have smaller (i : I) : ∀ ⦃X : Collect V⦄ ⦃r⦄, Sees X r → Lower (A i) r →
+      ∃ y, observe (extend (loop b c) X) (some y) := by
+    induction i using wf.induction with
+    | h i ih =>
+      rintro X r h ⟨s,d,w⟩
+      by_cases done : Lower (Upper (Atom (guardAt b false))) r
+      · exact stop h done
+      have on : Upper (Atom (guardAt b true)) s := by
+        apply upper_atom.mpr
+        intro x hx
+        cases e : b x.1
+        · exact (done (lower_upper_atom.mpr ⟨x,d hx,e⟩)).elim
+        · exact e
+      obtain ⟨u,g,m⟩ := (move i).run (restrict_sees h d) ⟨w,on⟩
+      have later : ∃ y, observe (extend (loop b c) (extend c (restrict X s))) (some y) := by
+        rcases m with hit|⟨j,ltj,n⟩
+        · exact stop g hit
+        · exact ih j ltj g n
+      obtain ⟨y,a,t⟩ := later
+      obtain ⟨z,hz,k⟩ := step.mp t
+      obtain ⟨x,hx,f⟩ := step.mp hz
+      have test : b x.1 = true := upper_atom.mp on ((restrict_mem ..).mp hx).2
+      exact ⟨y,a,step.mpr ⟨x,restrict_sub _ _ hx,(loop_step test a y).mpr ⟨z,f,k⟩⟩⟩
+  intro X r h hr
+  rcases start hr with hit|⟨i,w⟩
+  · exact stop h hit
+  · exact smaller i h w
 
 end
 end CSL

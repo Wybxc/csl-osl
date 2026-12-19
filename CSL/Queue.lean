@@ -43,7 +43,16 @@ def waitFor (k : Comp Word) := loop waiting (poll k)
 def dispatch (k s : Comp Word) (j : Addr) (n : Nat) :=
   waitFor k ;; constVal (request n) ;; submit s j
 
-variable {k s : Comp Word}
+/-- A replaceable whole loop body. A parked call may have no outcome.
+Only start and each timer need a productive alternative. -/
+structure Poller (c : Comp Word) : Prop where
+  program : Prog c
+  preserve : Triple (Upper (Atom fun v h => valid v h ∧ waiting v = true))
+    (either c (ret id)) (Upper (Atom valid))
+  enter : Triple (AtRow (state start)) c (Lower (Upper (Atom scheduled)))
+  count : ∀ n, Triple (AtRow (state (timer n))) c (Lower (AtRow (state (tick (timer n)))))
+
+variable {k s c : Comp Word}
 
 theorem Planner.waitProg (h : Planner k) : Prog (waitFor k) :=
   (.branch initial h.program (.ret tick) : Prog (poll k)).loop waiting
@@ -151,23 +160,110 @@ theorem Planner.live (h : Planner k) : FiniteExit batch waiting (poll k) := by
   exact ⟨n+3,state ready,(initial_step ..).mpr
     (.inr ⟨_,f,(timer_iff ..).mpr ⟨Nat.le_refl _,rfl⟩⟩)⟩
 
-theorem Planner.wait (h : Planner k) : Triple batch (waitFor k) (AtRow (state ready)) := by
-  have inv := preserve_of_bound (h.schedule.weaken (fun _ u => u.1))
-  apply ((loop_progress_iff inv valid_batch).mpr h.live).only
+/-- Swap the implementation for a parked call. Its contract allows it
+to wait forever, but every actual return has to preserve the invariant. -/
+theorem Poller.replace_parked {c k : Comp Word} (h : Poller c) (prog : Prog k)
+    (keep : Triple (AtRow (state parked)) (either k (ret id)) (Upper (Atom valid))) :
+    Poller (branch (fun v => v == parked) k c) where
+  program := .branch _ prog h.program
+  preserve := by
+    apply preserves_iff_skip.mp
+    intro x hx w a z f
+    cases e : x.1 == parked
+    · rw [branch_false (b := fun v => v == parked) e] at f
+      exact (preserves_iff_skip.mpr h.preserve) x hx w a z f
+    · rw [branch_true (b := fun v => v == parked) e] at f
+      have eq : x = state parked := Prod.ext (beq_iff_eq.mp e) hx.1
+      subst x
+      exact (triple_upper_atom_iff.mp keep).1 (r := Group.one (state parked))
+        (fun _ => Iff.rfl) (x := state parked) rfl a z ((either_eval ..).mpr (.inl f))
+  enter := by
+    apply h.enter.ifFalse
+    intro r u; apply upper_atom.mpr; intro x hx
+    have e : x = state start := (u x).mp hx
+    subst x; rfl
+  count n := by
+    apply (h.count n).ifFalse
+    intro r u; apply upper_atom.mpr; intro x hx
+    have e : x = state (timer n) := (u x).mp hx
+    subst x
+    change (timer n == parked) = false
+    rw [beq_eq_false_iff_ne]
+    intro bad
+    have m : n + 2 = 1 := congrArg Word.number bad
+    omega
+
+theorem Planner.poller (h : Planner k) : Poller (poll k) where
+  program := .branch _ h.program (.ret _)
+  preserve := preserves_iff_skip.mp (preserve_of_bound (h.schedule.weaken fun _ u => u.1))
+  enter := by
+    unfold poll
+    apply (h.schedule.weaken fun _ u => u.2).ifTrue
+    intro r u; apply upper_atom.mpr; intro x hx
+    have e : x = state start := (u x).mp hx
+    subst x; rfl
+  count n := by
+    have t : Triple (AtRow (state (timer n))) (poll k) (AtRow (state (tick (timer n)))) := by
+      apply Triple.point; intro a z
+      have off : initial (state (timer n)).1 = false := by simp [state,timer,initial]
+      rw [poll,branch_false off]; rfl
+    exact t.weaken fun r u => ⟨r,Group.incl_refl _,u⟩
+
+/-- The first step can choose any finite delay. No fixed natural number
+bounds all of them. The remaining steps decrease the timer. -/
+theorem Poller.wait (h : Poller c) :
+    Triple batch (loop waiting c) (AtRow (state ready)) := by
+  let A : Nat × Nat → Ctx Word := fun i =>
+    AtRow (state (if i.1 = 0 then timer i.2 else start))
+  have t : Triple batch (loop waiting c) (Upper (Atom (exitTest valid waiting))) := by
+    apply Triple.while_descent (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf A valid_batch h.preserve
+    · exact fun _ u => .inr ⟨(1,0),u.2⟩
+    rintro ⟨i,n⟩
+    cases i with
+    | succ i =>
+      apply h.enter.consequence (fun _ u => u.1)
+      intro r m
+      obtain ⟨x,hx,l,e⟩ := lower_upper_atom.mp m
+      change x = state (timer l) at e
+      subst x
+      exact .inr ⟨(0,l),.left _ _ (Nat.zero_lt_succ i),lower_atRow.mpr hx⟩
+    | zero =>
+      apply (h.count n).consequence (fun _ u => u.1)
+      intro r m
+      cases n with
+      | zero => exact .inl (lower_upper_atom.mpr ⟨_,lower_atRow.mp m,rfl⟩)
+      | succ n =>
+        rw [tick_succ] at m
+        exact .inr ⟨(0,n),.right _ (Nat.lt_succ_self n),m⟩
+  apply t.only
   rintro ⟨⟨b,n⟩,f⟩ ⟨⟨e,q⟩,g⟩
   change f = Heap.emp at e; subst f
   cases b with
   | false => contradiction
   | true => exact Prod.ext (q rfl) rfl
 
-theorem Planner.await_ledger (h : Planner k) (j : Addr) (old : Word) :
-    Triple (Resource (pt j.val old) batch) (waitFor k) (AtRow (ready,Heap.cell j old)) := by
-  apply (h.wait.frame h.waitProg (pt j.val old)).weaken
+theorem Planner.wait (h : Planner k) : Triple batch (waitFor k) (AtRow (state ready)) :=
+  h.poller.wait
+
+theorem Poller.await_ledger (h : Poller c) (j : Addr) (old : Word) :
+    Triple (Resource (pt j.val old) batch) (loop waiting c) (AtRow (ready,Heap.cell j old)) := by
+  apply (h.wait.frame (h.program.loop waiting) (pt j.val old)).weaken
   intro r p
   rw [pt_loc] at p
   obtain ⟨s,t,_,e⟩ := resource_fixed.mp p
   rw [e,(atRow_iff ..).mp t]
   exact (atRow_iff ..).mpr (Group.ext (by intro x; simp [Group.image,Group.one,attach,state]))
+
+theorem Poller.isolated (h : Poller c) (u : Service s)
+    (j : Addr) (old : Word) (n : Nat) (R : HCtx Word) :
+    Triple (Sep (Resource (pt j.val old) batch) R)
+      (loop waiting c ;; constVal (request n) ;; submit s j) (Sep (logged j n) R) :=
+  (((h.await_ledger j old).bind (Triple.const _ _)).bind (u.client j old n)).independent
+    (.seq (.seq (h.program.loop waiting) (.constVal _)) (u.submitProg j)) (tight_atom _) R
+
+theorem Planner.await_ledger (h : Planner k) (j : Addr) (old : Word) :
+    Triple (Resource (pt j.val old) batch) (waitFor k) (AtRow (ready,Heap.cell j old)) :=
+  h.poller.await_ledger j old
 
 theorem Planner.client (h : Planner k) (u : Service s) (j : Addr) (old : Word) (n : Nat) :
     Triple (Resource (pt j.val old) batch) (dispatch k s j n) (logged j n) :=

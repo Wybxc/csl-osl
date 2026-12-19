@@ -134,5 +134,85 @@ theorem collective_not_pointwise (a : Allocator Word) :
     (∀ z, ¬ waitFor congested (state parked) a z) :=
   ⟨congested_ok.wait.run (fixed_sees a _) two_jobs,parked_forever congested a⟩
 
+/-- The body itself may block forever, even before a second iteration. -/
+def blocking (k : Comp Word) := branch (fun v => v == parked) bottom (poll k)
+
+theorem blocking_ok {k : Comp Word} (h : Planner k) : Poller (blocking k) := by
+  apply h.poller.replace_parked .bottom
+  have t : Triple (AtRow (state parked)) (ret id) (Upper (Atom valid)) := by
+    apply (Triple.identity _).weaken
+    intro r p; apply upper_atom.mpr; intro x hx
+    have eq : x = state parked := (p x).mp hx
+    subst x; exact ⟨rfl,by intro e; contradiction⟩
+  exact t.either_iff_bound.mpr (by intro _ _ _ _ _ _ u; exact u.elim)
+
+theorem blocking_no_step (k : Comp Word) (Q : Ctx Word) :
+    ¬ Triple (Upper (Atom fun v h => valid v h ∧ waiting v = true)) (blocking k) Q := by
+  intro t
+  have a : Upper (Atom fun v h => valid v h ∧ waiting v = true)
+      (Group.one (state parked)) := by
+    apply upper_atom.mpr; rintro _ rfl; exact ⟨⟨rfl,by intro e; contradiction⟩,rfl⟩
+  obtain ⟨_,u⟩ := t.progress Allocator.allFree a
+  rw [blocking,branch_true (b := fun v => v == parked) (x := state parked) (by rfl)] at u
+  exact u
+
+theorem blocking_client (j : Addr) (old : Word) (n : Nat) (R : HCtx Word) :
+    Triple (Sep (Resource (pt j.val old) batch) R)
+      (loop waiting (blocking congested) ;; constVal (request n) ;; submit buffered j)
+      (Sep (logged j n) R) :=
+  (blocking_ok congested_ok).isolated buffered_ok j old n R
+
+/-- No behavior of the scheduler can repair a fault on a parked row
+of the actual two-input batch. -/
+theorem parked_fault (k : Comp Word) (Q : Ctx Word) :
+    let body := branch (fun v => v == parked) (read (bit true)) (poll k)
+    ¬ Triple batch (loop waiting body) Q := by
+  intro body t
+  obtain ⟨_,u,_⟩ := t.run (fixed_sees Allocator.allFree _) two_jobs
+  have bad : body (state parked) Allocator.allFree none := by
+    unfold body
+    rw [branch_true (b := fun v => v == parked) (x := state parked) (by rfl)]
+    exact (access_invalid (p := bit true) (by change true ≠ false; decide)
+      (fun w => (w,some w)) _ _ _).mpr rfl
+  exact step_safe u (x := state parked) (a := Allocator.allFree)
+    ⟨rfl,_,.inr rfl,rfl⟩ ⟨1,(approx_step (by rfl : waiting (state parked).1 = true) ..).mpr
+      (.inl ⟨rfl,bad⟩)⟩
+
+/-- Entering a scheduled state alone cannot replace progress at a timer.
+This body preserves the invariant and always issues timer zero on start. -/
+theorem stalled_timer (Q : Ctx Word) :
+    let c := branch initial instant bottom
+    Prog c ∧
+    Triple (Upper (Atom fun v h => valid v h ∧ waiting v = true))
+      (either c (ret id)) (Upper (Atom valid)) ∧
+    Triple (AtRow (state start)) c (Lower (Upper (Atom scheduled))) ∧
+    ¬ Triple batch (loop waiting c) Q := by
+  intro c
+  have start_step : c (state start) = instant (state start) :=
+    branch_true (b := initial) rfl
+  refine ⟨.branch _ instant_ok.program .bottom,preserves_iff_skip.mp ?_,?_,?_⟩
+  · intro x hx _ a z u
+    unfold c at u
+    cases e : initial x.1
+    · rw [branch_false e] at u
+      exact u.elim
+    · rw [branch_true e] at u
+      -- A constant return keeps the input heap, which is empty by validity.
+      exact ⟨(timer 0,x.2),u,hx.1,by intro bad; contradiction⟩
+  · apply (instant_ok.schedule.weaken (fun _ h => h.2)).congr
+    intro r m x hx
+    have eq : x = state start := (m x).mp hx
+    subst x; exact start_step.symm
+  · intro t
+    obtain ⟨y,u⟩ := t.progress Allocator.allFree one_batch
+    obtain ⟨x,a,b⟩ := (loop_step (by rfl : waiting (state start).1 = true) ..).mp u
+    rw [start_step] at a
+    have eq : x = state (timer 0) := Option.some.inj a
+    subst x
+    obtain ⟨_,g,_⟩ := (loop_step (by rfl : waiting (state (timer 0)).1 = true) ..).mp b
+    unfold c at g
+    rw [branch_false (by rfl : initial (state (timer 0)).1 = false)] at g
+    exact g
+
 end
 end CSL.Queue

@@ -48,6 +48,17 @@ theorem Triple.fusion (t : Triple P c Q) : Triple (Fusion P) c (Fusion Q) := by
   exact ⟨u,k,J,l,b,w,q⟩
 
 def either (c k : Comp V) : Comp V := choice (fun b => cond b c k)
+
+theorem either_eval (c k : Comp V) (x : Row V) (a : Allocator V) (z) :
+    either c k x a z ↔ c x a z ∨ k x a z := by
+  constructor
+  · rintro ⟨b,h⟩; cases b
+    · exact .inr h
+    · exact .inl h
+  · rintro (h|h)
+    · exact ⟨true,h⟩
+    · exact ⟨false,h⟩
+
 theorem Prog.either {k : Comp V} (h : Prog c) (g : Prog k) : Prog (either c k) := by
   apply Prog.choice; intro b; cases b
   · exact g

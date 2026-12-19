@@ -52,7 +52,8 @@ source module under `CSL/` occurs in the import closure.
 | Question | Proofs and counterexamples |
 | --- | --- |
 | Can a ledger client replace a service that allocates a temporary buffer? | [Receipt](CSL/Receipt.lean), [ReceiptCases](CSL/ReceiptCases.lean), [Lifecycle](CSL/Lifecycle.lean) |
-| Which inputs guarantee progress through a filter, a wait loop and submission? | [Queue](CSL/Queue.lean), [Relay](CSL/Relay.lean), [RelayCases](CSL/RelayCases.lean) |
+| Can a queue that blocks on some inputs still produce a complete receipt group? | [Loop](CSL/Loop.lean), [Queue](CSL/Queue.lean), [QueueCases](CSL/QueueCases.lean) |
+| Which inputs to a filter, a wait loop and submission must have a ledger? | [Gate](CSL/Gate.lean), [Relay](CSL/Relay.lean), [RelayCases](CSL/RelayCases.lean) |
 | Does each published number have both decisions, even when numbering policies collide? | [Numbering](CSL/Numbering.lean), [NumberingCases](CSL/NumberingCases.lean) |
 | Can two services satisfy the same one-call triples and behave differently on repeated calls? | [Cut](CSL/Cut.lean), [Requery](CSL/Requery.lean), [PolicyPairs](CSL/PolicyPairs.lean) |
 

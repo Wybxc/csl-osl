@@ -144,3 +144,16 @@ run_cmd do
 #print axioms CSL.Scratch.fill_cell
 #print axioms CSL.Relay.remove_signal
 #print axioms CSL.Triple.frame_row
+
+#print axioms CSL.Triple.either_iff_bound
+#print axioms CSL.boundedBy_iff_returns
+#print axioms CSL.preserves_iff_skip
+#print axioms CSL.Triple.while_descent
+#print axioms CSL.Queue.Poller.wait
+#print axioms CSL.Queue.Poller.replace_parked
+#print axioms CSL.Queue.Planner.poller
+#print axioms CSL.Queue.Poller.isolated
+#print axioms CSL.Queue.blocking_no_step
+#print axioms CSL.Queue.blocking_client
+#print axioms CSL.Queue.parked_fault
+#print axioms CSL.Queue.stalled_timer

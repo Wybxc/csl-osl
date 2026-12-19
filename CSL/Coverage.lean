@@ -1,4 +1,4 @@
-import CSL.Triple
+import CSL.Rules
 
 /-! Characterize progress and specified witnesses without assuming any
 particular programming construct. One row may be used per requested hit. -/
@@ -58,20 +58,31 @@ theorem Forces.witness (d : Forces P c w) (h : Sees X r) (p : P r) :
   obtain ⟨y,v,b⟩ := f a
   exact ⟨y,⟨a,step.mpr ⟨x,l,v⟩⟩,b⟩
 
-theorem Triple.of_bound_hit (e : BoundedBy P c q) (d : Forces P c w) :
-    Triple P c (Both (Upper (Atom q)) (Lower (Upper (Atom w)))) := by
+/-- A safe upper bound only needs one normal outcome for each actual
+indexed group. No progress assumption on the other rows is required. -/
+theorem BoundedBy.triple (e : BoundedBy P c q)
+    (live : ∀ ⦃X : Collect V⦄ ⦃r⦄, Sees X r → P r →
+      ∃ y, observe (extend c X) (some y)) : Triple P c (Upper (Atom q)) := by
   rintro X ⟨r,h,p⟩
-  obtain ⟨y,k,b⟩ := d.witness h p
-  let s : Cap V := ⟨fun v => observe (extend c X) (some v),y,k⟩
+  let s : Cap V := ⟨fun v => observe (extend c X) (some v),live h p⟩
   have o : Sees (extend c X) s := by
     refine ⟨safe_extend h ?_,fun _ => Iff.rfl⟩
     intro a x hx f
     obtain ⟨_,bad,_⟩ := e p (seen h hx) a none f; contradiction
-  refine ⟨s,o,upper_atom.mpr ?_,lower_upper_atom.mpr ⟨y,k,b⟩⟩
+  refine ⟨s,o,upper_atom.mpr ?_⟩
   intro v hv
   obtain ⟨a,x,hx,z⟩ := (exit_iff o v).mp hv
   obtain ⟨j,hj,qj⟩ := e p (seen h hx) a _ z
   cases Option.some.inj hj; exact qj
+
+theorem Triple.of_bound_hit (e : BoundedBy P c q) (d : Forces P c w) :
+    Triple P c (Both (Upper (Atom q)) (Lower (Upper (Atom w)))) := by
+  have live : Triple P c (Upper (Atom q)) := e.triple (by
+    intro X r h p; obtain ⟨y,k,_⟩ := d.witness h p; exact ⟨y,k⟩)
+  rintro X ⟨r,h,p⟩
+  obtain ⟨s,o,u⟩ := live.run h p
+  obtain ⟨y,k,b⟩ := d.witness h p
+  exact ⟨s,o,u,lower_upper_atom.mpr ⟨y,(o.mem y).mp k,b⟩⟩
 
 theorem triple_upper_atom_iff : Triple P c (Upper (Atom q)) ↔ BoundedBy P c q ∧ Forces P c q := by
   constructor
@@ -80,6 +91,46 @@ theorem triple_upper_atom_iff : Triple P c (Upper (Atom q)) ↔ BoundedBy P c q 
     intro r e; obtain ⟨x,h⟩ := r.live
     exact lower_upper_atom.mpr ⟨x,h,upper_atom.mp e h⟩
   · exact fun h => (Triple.of_bound_hit h.1 h.2).weaken (fun _ e => e.1)
+
+/-- If a second branch already supplies progress inside the bound, the
+remaining obligation is exactly safety and the same bound for the first. -/
+theorem Triple.either_iff_bound {k : Comp V} (t : Triple P k (Upper (Atom q))) :
+    Triple P (CSL.either c k) (Upper (Atom q)) ↔ BoundedBy P c q := by
+  obtain ⟨bk,fk⟩ := triple_upper_atom_iff.mp t
+  rw [triple_upper_atom_iff]
+  constructor
+  · exact fun u _ p _ hx a z h => u.1 p hx a z ((either_eval ..).mpr (.inl h))
+  · intro bc
+    constructor
+    · intro r p x hx a z h
+      exact ((either_eval ..).mp h).elim (bc p hx a z) (bk p hx a z)
+    · intro r p
+      obtain ⟨x,hx,d⟩ := fk p
+      refine ⟨x,hx,fun a => ?_⟩
+      obtain ⟨y,h,m⟩ := d a
+      exact ⟨y,(either_eval ..).mpr (.inr h),m⟩
+
+/-- Test an arbitrary safety bound with ordinary triples. Each constant
+return may hide its own value, but the two exceptions are disjoint. -/
+theorem boundedBy_iff_returns {u v : V} (ne : u ≠ v) :
+    BoundedBy P c q ↔
+      Triple P (either c (constVal u)) (Upper (Atom fun w h => q w h ∨ w = u)) ∧
+      Triple P (either c (constVal v)) (Upper (Atom fun w h => q w h ∨ w = v)) := by
+  have t (d : V) : Triple P (constVal d) (Upper (Atom fun w h => q w h ∨ w = d)) := by
+    apply Triple.ret
+    intro r _; apply upper_atom.mpr
+    rintro _ ⟨_,_,rfl⟩; exact .inr rfl
+  rw [(t u).either_iff_bound,(t v).either_iff_bound]
+  constructor
+  · intro b
+    constructor <;> intro r p x hx a z h <;>
+      obtain ⟨y,e,m⟩ := b p hx a z h <;> exact ⟨y,e,.inl m⟩
+  · rintro ⟨l,r⟩ s p x hx a z h
+    obtain ⟨y,rfl,f⟩ := l p hx a z h
+    obtain ⟨w,e,g⟩ := r p hx a _ h
+    cases Option.some.inj e
+    refine ⟨y,rfl,?_⟩
+    exact f.elim id (fun left => g.elim id (fun right => (ne (left.symm.trans right)).elim))
 
 /-- An arbitrary nonempty family of requested tests. Different tests may
 use different guaranteed input rows. -/

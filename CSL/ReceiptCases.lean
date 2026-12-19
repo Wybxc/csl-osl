@@ -126,16 +126,6 @@ theorem issue_eval (b g : Bool) (v : Word) (z) :
     issue b (v,cache g) policy z ↔ z = some (entry (code g) b,cache g) := by
   rw [issue,Scratch.eval]; simp [offers_cache,loc,entry]
 
-theorem either_eval (c k : Comp Word) (x : Row Word) (a : Allocator Word) (z) :
-    either c k x a z ↔ c x a z ∨ k x a z := by
-  constructor
-  · rintro ⟨b,h⟩; cases b
-    · exact .inr h
-    · exact .inl h
-  · rintro (h|h)
-    · exact ⟨true,h⟩
-    · exact ⟨false,h⟩
-
 theorem buffered_eval (g : Bool) (v : Word) (z) :
     buffered (v,cache g) policy z ↔
       ∃ b, z = some (entry (code g) b,cache g) := by
