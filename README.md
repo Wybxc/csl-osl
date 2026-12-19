@@ -251,6 +251,28 @@ use a silent branch and two samples of address reuse. They show why
 singleton inputs, separate upper and lower bounds, or insisting on a
 single matching policy give different answers.
 
+## What must a forwarding client know about a wait?
+
+The [lexical relay](CSL/Forward.lean) calls a filter, releases the
+signal, waits, and logs a decision against the saved request. Its wait
+gets only unit. The caller discards the reply. In this semantics a
+[discarded call](CSL/Quota.lean) can be erased exactly when the call on
+the empty heap is safe, makes collective progress and restores that heap
+on every return. A single enabled request with one ledger suffices to
+recover this contract from the complete client. This converse uses a
+public library, a data-only argument, and an exact contract for the
+ledger continuation. The test itself only needs the upper bound on its
+results, together with the safety and progress of a triple.
+
+The [ticket check](CSL/Tickets.lean) rejects malformed delays, parks on
+false, or counts down in a temporary cell and returns the original
+natural number. Its exact precondition uses the existing conditional
+slice. Reclaiming the private heap is required on every scheduled
+ticket. Requiring reclamation on a permanently parked path would be
+strictly stronger. [Two complete implementations and counterexamples](CSL/ForwardCases.lean)
+also show how a real leak at every return can pass a test that inspects
+both decisions and the ledger but allows extra cells.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
