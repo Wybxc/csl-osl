@@ -269,6 +269,36 @@ The answer depends on what the next client can do.
   characterize the Kleisli extensions of semantic arrows. Program
   construction remains a separate requirement.
 
+### How expressive must the intermediate assertion be?
+
+Fix the suffix and desired postcondition. Permit arbitrary entrances
+and an identity prefix. A proposed class of assertions preserves every
+existing public cut exactly when it contains the weakest precondition.
+[The necessity proof](CSL/Intervals.lean) takes the weakest precondition
+itself as the entrance. For a fixed entrance the requirement can be weaker.
+
+An assertion is order convex if every nonempty group between two of
+its models is also a model. These assertions are precisely the
+conjunctions of a shared upper bound chosen from a family and a family
+of required hits. [Taking weakest preconditions](CSL/BoundsCut.lean)
+preserves this form, with the same index types. There is an exact rule
+using only separate contracts for producer and client. The general
+representation may require very large index sets.
+
+For a [downward closed postcondition](CSL/UpperCut.lean), any valid
+composite of generated programs admits a public cut if the cut can
+preserve collective progress. Each required hit additionally needs
+one guaranteed contributor in each intermediate group. Distinct hits
+can rely on different contributors. [An implication between two
+hits](CSL/TestLimits.lean) can require a nonconvex cut.
+
+[Ledger finalization](CSL/Finalization.lean) infers the precise producer
+contract needed to record two decisions under one request number.
+A pending path may give up the ledger and wait forever. Only the
+answered paths need a cell. The producer may use any implementation
+of the submission service. The grouped client preserves both decisions
+per number and admits an independent background.
+
 ### Does the client own this handle?
 
 Consider `if: x = #() then ref #() else x`. The caller can request a

@@ -1,6 +1,7 @@
 import CSL.ContractTests
 import CSL.BindCases
 import CSL.Requery
+import CSL.Intervals
 
 /-! Sharpness checks for testing ordinary contracts. Silent rows need a
 companion. Fixed preconditions need care when they exclude unions. Two
@@ -286,6 +287,29 @@ theorem default_misses :
     have u := q (lower_atRow.mpr ((m.mem _).mp ((default_values ..).mpr ⟨true,rfl⟩)))
     obtain ⟨_,e⟩ := (default_values ..).mp ((m.mem _).mpr (lower_atRow.mp u))
     cases e
+
+/-- Even at a single entry, a valid public cut can require more than
+a convex intermediate assertion. The identity suffix checks only
+the implication between the two mixed answers from default_misses. -/
+theorem needs_nonconvex_cut :
+    let Q := fun s : Cap Loc =>
+      Lower (AtRow (.pair (.bool false) (.bool true),Heap.emp)) s →
+      Lower (AtRow (.pair (.bool true) (.bool false),Heap.emp)) s
+    HasCut (UnitAtom emp) sampleTwice.run (CSL.ret id) Q ∧
+    ¬ ∃ M, (∀ r s t, M r → M t → r ≤ s → s ≤ t → M s) ∧
+      Triple (UnitAtom emp) sampleTwice.run M ∧ Triple M (CSL.ret id) Q := by
+  intro Q
+  obtain ⟨ok,bad⟩ := default_misses (Loc := Loc)
+  refine ⟨⟨Q,ok,Triple.identity _⟩,?_⟩
+  rintro ⟨M,c,a,b⟩
+  have pass := default_bounds (UnitAtom emp) M
+  have hi := pass.1 (a.weaken fun r m => ⟨r,Group.incl_refl _,m⟩)
+  have lo := pass.2 (a.weaken fun r m => ⟨r,Group.incl_refl _,m⟩)
+  have t := hi.both lo
+  rw [bounds_iff_convex.mpr c] at t
+  have le := triple_iff_wp.mp b
+  rw [wp_identity] at le
+  exact bad (t.weaken le)
 
 end Requery
 
