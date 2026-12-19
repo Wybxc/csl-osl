@@ -1,8 +1,10 @@
 # CSL-OSL in Lean
 
-A Lean 4 formalization of program logic for **nonempty groups of heaps or value–heap results**.
-A contract can require every result to be safe, require particular results to occur,
-and relate results from different executions.
+The current language is **`CSL.Cmd`**, a sequential command language
+with read-only expressions and **nonempty groups of heaps** as contracts.
+It has no runtime binders or variable store. Data that survive a command
+boundary live in the heap. The earlier value-returning model remains
+available for comparison and for proofs used by the command model.
 
 ## Reproduce the checks
 
@@ -153,6 +155,75 @@ A body invariant on which the guard stays true can be joined to a live
 input group without changing its exits. [Examples](CSL/CommandLoops.lean)
 verify countdowns with no common input bound, a busy wait with only
 one returning input, and a failed guard after its cell is freed.
+
+### Writing a command contract
+
+Use `Cmd.Atom F` for the group of **all** heaps satisfying `F`,
+`Upper (Cmd.Atom F)` for a nonempty subset, and
+`Lower (Upper (Cmd.Atom F))` to require at least one match.
+`Plus P Q` requires two nonempty contributions whose union is the result.
+They may overlap. The source proof and the contract serve different purposes.
+
+```lean
+import CSL.CommandCells
+open CSL CSL.Cmd
+
+example {Loc : Type} [InfiniteLoc Loc] (p q x y : Value Loc) :
+    Triple (Cmd.Atom (hsep (pt q y) (pt p x))) [cmd| *q := *p]
+      (Cmd.Atom (hsep (pt q x) (pt p x))) := by
+  apply Cmd.assign
+  intro h m
+  rw [hsep_comm] at m
+  exact Cmd.load_cell m
+```
+
+The command input and output have no value component.
+`Triple.bind` gives ordinary sequencing. It passes the complete
+allocator-indexed family of intermediate executions to the continuation.
+An empty result and an outcome containing a fault both fail a contract.
+A group can make progress even when some inputs run forever.
+
+### Posting approved payments
+
+A [two-port library](CSL/CommandSettlement.lean) copies an integer amount
+from the request cell `a` to a temporary record, returning its address
+in the existing slot `p`. The caller keeps an approval flag `q` and owns
+the ledger `r` **only on approval**. Both decisions occur.
+
+```text
+prepare(p, a)
+if *q then *r := *r + **p else skip
+free(*p)
+*p := unit
+```
+
+The call denotes static wiring to a verified source library. The direct
+implementation allocates from `*a`. The staged implementation first copies
+`*a` into `*p`, then allocates from that slot. Under the same policy they
+can receive different addresses.
+
+[Reading the decision](CSL/CommandFiber.lean) recovers each complete
+branch from the protected flag. A test that succeeds on the background
+alone still succeeds after joining the library's output. No branch needs
+an address common to both decisions. [Cell rules](CSL/CommandFootprint.lean)
+let each heap expose its own pointer for cleanup.
+
+[The counterexample](CSL/CommandSettlementCases.lean) uses a policy
+that prefers the ledger address. When the ledger is absent that address
+can be the temporary record. Even a common subproduct with the two
+original backgrounds is impossible at the service boundary. After
+cleanup the linked client has an exact result for each decision and
+admits a full product with any independent caller frame.
+
+## Historical model and supporting proofs
+
+The sections below describe the earlier value-returning interface.
+Some proofs are generic in the state or are transported through the
+unit embedding. Results about binders, expression effects and older
+clients require a separate command proof before use in `CSL.Cmd`.
+
+<details>
+<summary>Value-returning expressions, client studies and limits</summary>
 
 ## Value-returning expressions
 
@@ -897,3 +968,5 @@ claims require a source expression or a proved correspondence.
 
 [Boundaries](CSL/Boundaries.lean) and [Regression](CSL/Regression.lean)
 include failed rule variants, invalid accesses and mixed outcomes.
+
+</details>

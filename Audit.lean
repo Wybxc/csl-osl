@@ -1122,3 +1122,27 @@ run_cmd do
 #print axioms CSL.Cmd.lose_constant
 #print axioms CSL.Cmd.lose_no_common
 #print axioms CSL.Cmd.shared_not_tight
+
+#print axioms CSL.Cmd.fiberwise
+#print axioms CSL.Cmd.readFiber
+#print axioms CSL.Cmd.branch_slices
+#print axioms CSL.Cmd.frame_decision
+#print axioms CSL.Cmd.branch_frame
+#print axioms CSL.Cmd.resource_upper_atom
+#print axioms CSL.Cmd.upper_exists
+#print axioms CSL.Cmd.assign_upper
+#print axioms CSL.Cmd.free_at
+#print axioms CSL.Cmd.upper_unique
+#print axioms CSL.Cmd.pt_unique
+#print axioms CSL.Cmd.cell_unique
+#print axioms CSL.Cmd.Settlement.direct
+#print axioms CSL.Cmd.Settlement.staged
+#print axioms CSL.Cmd.Settlement.credit
+#print axioms CSL.Cmd.Settlement.close
+#print axioms CSL.Cmd.Settlement.settle_spec
+#print axioms CSL.Cmd.Settlement.link
+#print axioms CSL.Cmd.Settlement.direct_source
+#print axioms CSL.Cmd.Settlement.staged_source
+#print axioms CSL.Cmd.Settlement.batch_live
+#print axioms CSL.Cmd.Settlement.direct_no_common
+#print axioms CSL.Cmd.Settlement.different_handles

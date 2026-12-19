@@ -18,6 +18,10 @@ import CSL.CommandClients
 import CSL.CommandReuse
 import CSL.CommandSlot
 import CSL.CommandSlotCases
+import CSL.CommandFiber
+import CSL.CommandFootprint
+import CSL.CommandSettlement
+import CSL.CommandSettlementCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control
