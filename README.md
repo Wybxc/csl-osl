@@ -163,6 +163,27 @@ In particular a finite exact output can be kept in full. [Counterexamples](CSL/C
 groups or preservation of every member of an infinite output. The proofs
 establish existence. Computing a bound remains a separate question.
 
+## Reasoning about let
+
+Consider `let x = choose(0,1) in x`. The result must contain both numbers.
+[Each fixed call](CSL/BindCases.lean) can establish its own contribution,
+but neither one can establish both witnesses. A common postcondition
+also needs to survive the union of the actual contributions.
+
+[The fixed-argument rules](CSL/Bind.lean) first select a whole intermediate
+group and then its nonempty heap fibers. Fixed calls have heap-only
+preconditions. Combining their ordinary triples costs exactly one extra
+obligation beyond a public intermediate contract. Each active fiber must
+make progress on its own. This can fail even for code without allocation.
+
+[An alternative proof](CSL/BindRecovery.lean) gives every call a fallback
+unit answer and wraps every genuine result in a pair. After merging, a
+final call drops the fallback and unwraps the pairs. The composite equals
+the original computation at each policy, including faults and empty
+outcomes. With arbitrary semantic assertions this recovers exactly the
+cuts available to group contracts. It still has the [public cut
+limitation](CSL/Cut.lean) when a client relies on hidden policy information.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
