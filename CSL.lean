@@ -121,6 +121,10 @@ import CSL.CommandLogObservation
 import CSL.CommandDecisionLog
 import CSL.CommandDecisionTest
 import CSL.CommandDecisionCases
+import CSL.CommandInputTest
+import CSL.CommandAuditOpening
+import CSL.CommandConsent
+import CSL.CommandConsentTest
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

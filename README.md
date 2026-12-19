@@ -776,6 +776,49 @@ checks both a direct reviewer and one that allocates a temporary.
 Neither has to answer the pending ticket. Presence of both decisions
 does not specify which ticket should be approved.
 
+### Can a correct decision be attributed to the right input?
+
+Take exactly two requests. In both, q points to r. The consent bit
+stored in r is true for one request and false for the other. A
+reviewer checks that bit. Its faulty replacement flips it first.
+The flip happens **after** the client allocates its working cell.
+
+For this one pooled precondition the clients satisfy the same triples
+for [every public postcondition](CSL/CommandConsent.lean). Each returns
+both decisions. Separating the two input classes distinguishes them.
+The proof moves the [opening allocation](CSL/CommandOpening.lean)
+to a supplied workspace for this [particular suffix](CSL/CommandAuditOpening.lean),
+then uses the fact that flipping twice restores the original cell.
+It does not equate the two implementations on a particular request.
+
+The same precondition and postcondition suffice if the test can
+read consent before invoking the client. Use just the existing root.
+
+```text
+if *r then
+    client
+    if *d == true then skip else *d := unit
+else
+    client
+    if *d == false then skip else *d := unit
+```
+
+An incorrect answer leaves a forbidden marker. A missing class
+cannot borrow progress from the other class. The [general theorem](CSL/CommandInputTest.lean)
+allows arbitrary inhabited input classes recognized by a read-only
+Boolean expression. The full postcondition for each class must imply
+the corresponding Boolean in d. One pooled test is equivalent to
+both class contracts. On accepted inputs, the test preserves even
+the original outcomes at each fixed policy. The proof also gives
+a converse to Input Sum when no normal exit from one class can
+belong to a different promised output class.
+
+The [installed client test](CSL/CommandConsentTest.lean) accepts the
+honest reviewer and rejects its replacement. With a private root,
+it characterizes the standalone class contracts including the
+resource shape and the expected decision. No new syntax, extra
+allocation, or runtime binding is used.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

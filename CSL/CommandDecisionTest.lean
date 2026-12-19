@@ -114,5 +114,89 @@ theorem audited_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     exact (audited_prefix_iff d old pc layout).mpr
       ((open_status d old _).bind (frame check pc _))
 
+
+/-- A single class of requests can prescribe a decision. The input
+can be a joint assertion, not necessarily a singleton or an upper
+bound. The forward use of the contract needs no privacy premise. -/
+theorem audited_fixed (d : Loc) (old : Value Loc) (b : Bool) {c : Cmd Loc}
+    (made : Program c)
+    (check : Triple P c (Upper (Atom (fun h =>
+      releasable (.loc q) (.loc r) h ∧ h.get q = some (.bool b))))) :
+    Triple (Resource (pt (.loc d) old) P) (auditedLog (.loc q) (.loc r) (.loc d) c)
+      (Resource (pt (.loc d) (.bool b)) (recorded (.loc q))) := by
+  apply (open_status d old _).bind
+  apply (frame check made _).bind
+  apply keep_decision
+  · exact fun _ m => upper_atom.mpr fun _ i => (upper_atom.mp m i).1
+  · exact fun _ m => upper_atom.mpr fun _ i => (upper_atom.mp m i).2
+
+/-- No actual decision of the opposite kind can be hidden by the
+log. On the covered footprint the suffix must return, for each
+particular allocator that brought execution there. -/
+private theorem required_bit {b : Bool} {c : Cmd Loc}
+    (cover : Triple P c (Upper (Atom (hsep (releasable (.loc q) (.loc r)) (statusSlot d)))))
+    (whole : Triple P (c ;; keepDecision (.loc q) (.loc r) (.loc d))
+      (Resource (pt (.loc d) (.bool b)) (recorded (.loc q)))) :
+    Triple P c (Upper (Atom (fun g => g.get q = some (.bool b)))) := by
+  let A := fun g => hsep (releasable (.loc q) (.loc r)) (statusSlot d) g
+  have reflect : Triple P c (Upper (Atom (fun g => A g → g.get q = some (.bool b)))) := by
+    apply before_upper whole
+    rintro u mark a _ _ live ⟨g,f,cut,rfl,layout,slot⟩
+    have flag : ∃ v, g.get q = some (.bool v) := by
+      rcases layout with no|⟨_,yes⟩
+      · exact ⟨false,load_one no⟩
+      · exact ⟨true,load_cell yes⟩
+    obtain ⟨v,e⟩ := flag
+    let G := fun h => releasable (.loc q) (.loc r) h ∧ h.get q = some (.bool v)
+    have keep := keep_decision d v (q := q) (r := r) (Q := Upper (Atom G))
+      (fun _ m => upper_atom.mpr fun _ i => (upper_atom.mp m i).1)
+      (fun _ m => upper_atom.mpr fun _ i => (upper_atom.mp m i).2)
+    rw [resource_upper_atom] at keep
+    obtain ⟨s,exits,seen⟩ := keep.test a (g.join f)
+      (upper_atom.mpr (by rintro _ rfl; exact ⟨g,f,cut,rfl,⟨layout,e⟩,slot⟩))
+    obtain ⟨h,i⟩ := s.live
+    have eq := (decision_read seen i).symm.trans (decision_read mark (live h ((exits.mem h).mpr i)))
+    exact (Heap.join_owned (f := f) e).trans eq
+  apply (cover.both reflect).weaken
+  exact fun _ m => upper_atom.mpr fun _ i => upper_atom.mp m.2 i (upper_atom.mp m.1 i)
+
+/-- The exact business contract for a single expected decision.
+As for the dual test, progress belongs to the entire input class. -/
+theorem audited_fixed_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
+    (room : P ⊢ᶜ Upper (Atom (fun h =>
+      ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h)))
+    (old : Value Loc) (b : Bool) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let z := Value.loc d
+    Triple (Resource (pt z old) P) (auditedLog x y z (lib ι))
+      (Resource (pt z (.bool b)) (recorded x)) ↔
+      Triple P (lib ι) (Upper (Atom (fun h => releasable x y h ∧ h.get q = some (.bool b)))) := by
+  intro x y z
+  refine ⟨fun test => ?_,audited_fixed d old b (src.program ι)⟩
+  have reset := reset_slot z (.bool b) .unit (recorded x)
+  rw [recorded_with] at reset
+  have layout := managed_required qr src ι room
+    (forget_decision test (reset.weaken (evidence_two _ _)))
+  have cover := (open_status d old _).bind (frame layout (src.program ι) (statusSlot d))
+  rw [resource_upper_atom] at cover
+  unfold auditedLog at test
+  rw [← seq_assoc] at test
+  have hidden : P ⊢ᶜ Upper (Atom (fun h => ¬ Reachable ι h d)) := by
+    intro s p
+    apply upper_atom.mpr
+    intro h i
+    obtain ⟨_,_,_,ports,dx,bound⟩ := upper_atom.mp (room p) i
+    exact root_unreachable ports dx bound
+  have installed := src.test_supplied ι hidden (required_bit cover test)
+  have flag : Triple P (lib ι) (Upper (Atom (fun g => g.get q = some (.bool b)))) := by
+    apply src.recover_upper ι _ installed
+    intro u p h i
+    obtain ⟨xs,qx,_,ports,dx,input⟩ := upper_atom.mp (room p) i
+    obtain ⟨f,adm,cut,s,fix,place,_⟩ := place_status old dx input
+    exact ⟨f,adm,cut,s,funext (fun j => fix _ (ports j)),place,fun _ => read_back (fix _ qx)⟩
+  apply (layout.both flag).weaken
+  exact fun _ m => upper_atom.mpr fun _ i => ⟨upper_atom.mp m.1 i,upper_atom.mp m.2 i⟩
+
 end
 end CSL.Cmd.Settlement

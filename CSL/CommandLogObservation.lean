@@ -65,21 +65,24 @@ private theorem direct_run (m : hsep (releasable (.loc q) (.loc r))
   rw [seq_single _ reset]
   exact log_decision_eval m a o
 
-/-- No decision information, including the ledger payload, remains
-after this suffix. The destination and the policy are held fixed. -/
-theorem log_forgets (q r d t : Loc) :
+/-- The log inspects offers on just one heap. A second policy may
+differ everywhere else, even on other admissible input heaps. -/
+theorem log_same_offers (q r d t : Loc) :
     let x := Value.loc q
     let y := Value.loc r
     let slot := pt (.loc t) .unit
     let shape := hsep (hsep (releasable x y) slot) (pt (.loc d) (.loc t))
     let finish := logTo x y (load (val (.loc d)))
-    ∀ g, shape g → ∀ j, shape j → ∀ a, finish g a = finish j a := by
-  intro x y slot shape finish g left j right a
+    let D := Heap.cell d (.loc t)
+    let base := (Heap.cell q (.unit : Value Loc)).join (Heap.cell t .unit)
+    ∀ g, shape g → ∀ j, shape j → ∀ a b : Allocator Loc,
+      (a.down D).offers base = (b.down D).offers base → finish g a = finish j b := by
+  intro x y slot shape finish D base g left j right a a2 offers
   let f := Heap.cell d (.loc t)
   let direct := logTo x y (val (.loc t))
   have made : Program direct := (logTo_source (Loc := Loc) (n := 3) 0 1 (.port 2)).program
     (fun i => if i = 0 then q else if i = 1 then r else t)
-  have compare {u} (v : hsep (releasable x y) slot u) (cut : u.disj f) (z) :
+  have compare (a : Allocator Loc) {u} (v : hsep (releasable x y) slot u) (cut : u.disj f) (z) :
       finish (u.join f) a z ↔ ∃ l, direct u (a.down f) (some l) ∧ z = some (l.join f) := by
     have safe : ¬ direct u (a.down f) none := by
       intro bad
@@ -93,9 +96,27 @@ theorem log_forgets (q r d t : Loc) :
   subst v w
   funext z
   apply propext
-  rw [compare l sep,compare p cut]
-  exact exists_congr fun g => and_congr
-    ((direct_run l _ _).trans (direct_run p _ _).symm) Iff.rfl
+  rw [compare a l sep,compare a2 p cut]
+  apply exists_congr
+  intro g
+  apply and_congr_left'
+  rw [show direct _ _ (some g) ↔ _ from direct_run l (a.down f) (some g),
+    show direct _ _ (some g) ↔ _ from direct_run p (a2.down f) (some g)]
+  dsimp [base,D] at offers
+  unfold f
+  rw [offers]
+
+/-- No decision information, including the ledger payload, remains
+after this suffix. The destination and the policy are held fixed. -/
+theorem log_forgets (q r d t : Loc) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let slot := pt (.loc t) .unit
+    let shape := hsep (hsep (releasable x y) slot) (pt (.loc d) (.loc t))
+    let finish := logTo x y (load (val (.loc d)))
+    ∀ g, shape g → ∀ j, shape j → ∀ a, finish g a = finish j a := by
+  intro _ _ _ _ _ g l j v a
+  exact log_same_offers q r d t g l j v a a rfl
 
 /-- The final log cannot distinguish any two reviewers satisfying
 the per-input layout contract. The equality includes all outcomes,

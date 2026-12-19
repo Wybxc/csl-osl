@@ -110,14 +110,31 @@ theorem supplied_of_allocated
   simp only [add_cell clear,add_cell vacant,Heap.get_put,Option.some.injEq] at read
   exact diff read.symm
 
-/-- A standalone contract keeps both cells in the frame. Even a
-recycled old target is now admissible: the new cell was absent
-during the first query and remains live throughout the local call. -/
-theorem allocate_iff {Q : HCtx Loc} (made : Program k) (call : Triple P k Q)
-    (d : Loc) (old w : Value Loc) :
-    Triple (Resource (pt (.loc d) old) P) (alloc (val (.loc d)) (val w) ;; k) R ↔
+/-- The prefix is run at two fixed policies. Only actual calls
+of the suffix require a second agreement argument. -/
+theorem seq_policy {c : Cmd Loc} {a b : Allocator Loc}
+    (front : c h a = c h b)
+    (next : ∀ g, c h a (some g) → k g a = k g b) :
+    (c ;; k) h a = (c ;; k) h b := by
+  funext z
+  apply propext
+  simp only [seq,extend_apply,Outcome.bind_mem,← front]
+  apply or_congr Iff.rfl
+  exact exists_congr fun g => and_congr_right fun i => by rw [next g i]
+
+/-- The library keeps both cells aside. Later code may consume
+them, provided it agrees under policies with the same restriction
+beside the installed workspace, on every admitted library exit. -/
+theorem allocate_then_iff {Q : HCtx Loc} {l : Cmd Loc}
+    (made : Program k) (call : Triple P k Q) (d : Loc) (old w : Value Loc)
+    (next : ∀ s, Q s → ∀ g, s.has g → ∀ t, d ≠ t →
+      let f := (Heap.cell t w).join (Heap.cell d (.loc t))
+      g.disj f → ∀ a b : Allocator Loc, b.down f = a.down f →
+        l (g.join f) a = l (g.join f) b) :
+    Triple (Resource (pt (.loc d) old) P)
+        (alloc (val (.loc d)) (val w) ;; (k ;; l)) R ↔
       Triple (Resource (fun f => ∃ t, hsep (pt (.loc d) (.loc t)) (pt (.loc t) w) f) P)
-        k R := by
+        (k ;; l) R := by
   refine ⟨fun test => ?_,(allocate_frame (.loc d) old w P (.val _) (fun _ _ => rfl)).bind⟩
   apply Triple.strengthen (replay_install (A := fun _ => True) test _)
   · apply resource_left
@@ -133,7 +150,7 @@ theorem allocate_iff {Q : HCtx Loc} (made : Program k) (call : Triple P k Q)
     have fresh : (g.join f).get t = none := by
       rw [eq,add_cell vacant,Heap.get_other _ _ dt.symm,free]
     simp [f] at fresh
-  obtain ⟨_,out,_⟩ := call.run (spread_sees _) p
+  obtain ⟨u,out,v⟩ := call.run (spread_sees _) p
   have x : spread s (a.down f) (some h) := ⟨h,i,rfl⟩
   have safe := step_safe out x
   have left := made.simulates a h f cut safe
@@ -141,8 +158,29 @@ theorem allocate_iff {Q : HCtx Loc} (made : Program k) (call : Triple P k Q)
   rw [same] at right
   dsimp only
   rw [Heap.join_assoc]
-  funext z
-  exact propext ((left.2 z).trans (right.2 z).symm)
+  apply seq_policy
+  · funext z
+    exact propext ((left.2 z).trans (right.2 z).symm)
+  intro y run
+  obtain ⟨g,j,e⟩ := (left.2 _).mp run
+  cases Option.some.inj e
+  exact next u v g ((exit_iff out g).mpr ⟨_,h,x,j⟩) t dt (left.1 j) a b same
+
+/-- A standalone contract keeps both cells in the frame. Even a
+recycled old target is now admissible: the new cell was absent
+during the first query and remains live throughout the local call. -/
+theorem allocate_iff {Q : HCtx Loc} (made : Program k) (call : Triple P k Q)
+    (d : Loc) (old w : Value Loc) :
+    Triple (Resource (pt (.loc d) old) P) (alloc (val (.loc d)) (val w) ;; k) R ↔
+      Triple (Resource (fun f => ∃ t, hsep (pt (.loc d) (.loc t)) (pt (.loc t) w) f) P)
+        k R := by
+  have id : k ;; Cmd.skip = k := by
+    funext h a
+    change (k h a >>= pure) = k h a
+    rw [bind_pure]
+  have test := allocate_then_iff (R := R) (l := Cmd.skip) made call d old w
+    (by intros; rfl)
+  rwa [id] at test
 
 variable {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
 
