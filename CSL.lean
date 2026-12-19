@@ -25,3 +25,5 @@ import CSL.Signal
 import CSL.DiscardCases
 import CSL.BatchCases
 import CSL.AcceptanceCases
+import CSL.Matching
+import CSL.Coin

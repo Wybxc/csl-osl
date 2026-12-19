@@ -500,3 +500,23 @@ run_cmd do
 #print axioms CSL.Receipt.except_iff
 #print axioms CSL.Relay.tokens_forward
 #print axioms CSL.Relay.redeploy_iff
+
+#print axioms CSL.Total.singleton_theory_iff
+#print axioms CSL.Total.hiding_iff
+#print axioms CSL.Total.common_complete_iff
+#print axioms CSL.Total.common_iff_upper
+#print axioms CSL.Total.dependent_iff
+#print axioms CSL.Total.shared_iff
+#print axioms CSL.Total.match_cut
+#print axioms CSL.Total.match_cases_iff
+#print axioms CSL.Total.keep_label
+#print axioms CSL.Total.triple_iff
+#print axioms CSL.Total.fixed_theory
+#print axioms CSL.HeapLang.BindCases.coin_total
+#print axioms CSL.HeapLang.BindCases.coin_cut_iff
+#print axioms CSL.HeapLang.BindCases.paired_cut
+#print axioms CSL.HeapLang.BindCases.paired_lower_bound
+#print axioms CSL.HeapLang.BindCases.paired_cases_iff
+#print axioms CSL.HeapLang.BindCases.paired_single_iff
+#print axioms CSL.HeapLang.BindCases.paired_bit
+#print axioms CSL.HeapLang.BindCases.paired_by_fixed

@@ -170,6 +170,26 @@ Consider `let x = choose(0,1) in x`. The result must contain both numbers.
 but neither one can establish both witnesses. A common postcondition
 also needs to survive the union of the actual contributions.
 
+[Total nondeterminism](CSL/Total.lean) isolates this issue from faults,
+divergence and allocation. Exact singleton tests already determine the
+whole computation. For a fixed support, allow each label its own input
+and output predicates. Combining these independent contracts by union
+and consequence works exactly when the suffix accepts every table made
+by taking each column from any reachable table. Shared parameters allow
+a cover by cases, each subject to the same test.
+
+* [Equality test](CSL/Matching.lean). Choose any label, then compare it
+  with an unchanged input. Reaching true requires one effective case
+  per possible input. Returning just the label instead needs one case
+  for the entire problem.
+* [Identity](CSL/Coin.lean). Choosing 0 or 1 gives each label the same
+  group of heaps without touching memory. To keep this equality through
+  an independent cut requires one case per allowed heap group, even if
+  the continuation can use arbitrary group assertions. The ordinary
+  group cut and the matching fixed-call proof both work. The bound is
+  on parameter values at this cut, not on formula length or proofs that
+  frame the whole expression.
+
 [The fixed-argument rules](CSL/Bind.lean) first select a whole intermediate
 group and then its nonempty heap fibers. Fixed calls have heap-only
 preconditions. Combining their ordinary triples costs exactly one extra
