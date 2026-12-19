@@ -7,7 +7,7 @@ namespace CSL.Cmd.Poll
 noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {lib : (Fin 2 → Loc) → Cmd Loc} {pay : Cmd Loc}
 
-private theorem private_record (q d : Loc) (i : Nat) {v : Value Loc} (lit : Literal v)
+theorem record_within (q d : Loc) (i : Nat) {v : Value Loc} (lit : Literal v)
     {h : Heap Loc} (m : record (.loc q) (.loc d) i v h) : within [q,d] h := by
   obtain ⟨x,y,_,rfl,l,r⟩ := m
   exact within.join (within.cell (by simp) lit l) (within.cell (by simp) (.int _) r)
@@ -20,7 +20,30 @@ private theorem due_named (q d : Loc) (L : Nat) :
   apply upper_atom.mpr
   intro h a
   rcases upper_atom.mp (plus_upper_iff.mp m).1 a with
-    ⟨i,b,_,t⟩|⟨i,b,_,t⟩ <;> exact private_record q d i (.bool b) t
+    ⟨i,b,_,t⟩|⟨i,b,_,t⟩ <;> exact record_within q d i (.bool b) t
+
+/-- The four-cell installation has a ledger and invoice outside both
+library entries. Only the client supplies these two extra names. -/
+theorem invoice_frame (ι : Fin 2 → Loc) (a r : Loc) (v k : Int)
+    (distinct : [a,r,ι 0,ι 1].Nodup) :
+    ∃ f, hsep (pt (.loc a) (.int v)) (pt (.loc r) (.int k)) f ∧
+      (∀ p ∈ [ι 0,ι 1], f.get p = none) ∧ (∀ i, ι i ∈ [ι 0,ι 1]) ∧ a ≠ r := by
+  let D := hsep (pt (.loc a) (.int v)) (pt (.loc r) (.int k))
+  let f := (Heap.cell r (.int k)).put a (some (.int v))
+  simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,not_false_eq_true,
+    or_false,not_or,List.nodup_nil,and_true] at distinct
+  have model : D f := cell_intro (Heap.get_other _ _ distinct.1.1) (by simp)
+  have clear : ∀ p ∈ [ι 0,ι 1], f.get p = none := by
+    intro p t
+    rcases List.mem_cons.mp t with rfl|t
+    · simp [f,Heap.cell,Heap.put,Ne.symm distinct.1.2.1,Ne.symm distinct.2.1.1]
+    · obtain rfl := List.mem_singleton.mp t
+      simp [f,Heap.cell,Heap.put,Ne.symm distinct.1.2.2,Ne.symm distinct.2.1.2]
+  have ports : ∀ i, ι i ∈ [ι 0,ι 1] := by
+    intro i
+    have : i = 0 ∨ i = 1 := by omega
+    rcases this with rfl|rfl <;> simp
+  exact ⟨f,model,clear,ports,distinct.1.1⟩
 
 /-- Nonzero matters for distinguishing the two final balances.
 Distinct ports ensure a real initial heap. The implementation may use
@@ -42,24 +65,10 @@ theorem library_iff (src : Source lib) (ι : Fin 2 → Loc) (a r : Loc)
       (Plus (Upper (Atom (due q d L true))) (Upper (Atom (due q d L false))))) := by
   intro q d shape
   refine ⟨fun paid => ?_,payment q d (.loc a) (.loc r) L v k prog spec (src.program ι)⟩
-  let D := hsep (pt (.loc a) (.int v)) (pt (.loc r) (.int k))
   have both := ((payment_iff q d (.loc a) (.loc r) L v k prog spec shape).mp paid).resolve_left nz
-  let f := (Heap.cell r (.int k)).put a (some (.int v))
-  simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,not_false_eq_true,
-    or_false,not_or,List.nodup_nil,and_true] at distinct
-  have model : D f := cell_intro (Heap.get_other _ _ distinct.1.1) (by simp)
-  have clear : ∀ p ∈ [ι 0,ι 1], f.get p = none := by
-    intro p t
-    rcases List.mem_cons.mp t with rfl|t
-    · simp [f,Heap.cell,Heap.put,Ne.symm distinct.1.2.1,Ne.symm distinct.2.1.1]
-    · obtain rfl := List.mem_singleton.mp t
-      simp [f,Heap.cell,Heap.put,Ne.symm distinct.1.2.2,Ne.symm distinct.2.1.2]
-  have ports : ∀ i, ι i ∈ [ι 0,ι 1] := by
-    intro i
-    have : i = 0 ∨ i = 1 := by omega
-    rcases this with rfl|rfl <;> simp
+  obtain ⟨f,model,clear,ports,_⟩ := invoice_frame ι a r v k distinct
   have privateInput : Upper (Atom (record q d 0 .unit)) ⊢ᶜ Upper (Atom (within [ι 0,ι 1])) :=
-    fun _ m => upper_atom.mpr (fun _ t => private_record _ _ 0 .unit (upper_atom.mp m t))
+    fun _ m => upper_atom.mpr (fun _ t => record_within _ _ 0 .unit (upper_atom.mp m t))
   have move := src.frame_iff ι _ ports f model
     (fun _ z _ => cell_unique _ _ (pt_unique _ _) z model) clear privateInput (due_named _ _ L)
   rw [resource_plus,resource_upper_atom,resource_upper_atom,resource_upper_atom,

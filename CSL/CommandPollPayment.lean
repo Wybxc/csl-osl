@@ -97,6 +97,22 @@ theorem payment_timely_iff (prog : Program pay)
 def ready (q d a r : Value Loc) (v k : Int) : HProp Loc :=
   hsep (hsep (pt a (.int v)) (pt r (.int k))) (record q d 0 .unit)
 
+/-- The client needs an evaluable guard and both slots for cleanup.
+It does not require the library's full time/answer data format. -/
+theorem payment_selected (prog : Program pay)
+    (spec : Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k))))) pay
+      (Upper (Atom (pt r (.int (k+v))))))
+    (localAsk : Program ask)
+    (response : Triple (Atom (record q d 0 .unit)) ask
+      (Plus (Upper (Atom (selected q d L true))) (Upper (Atom (selected q d L false))))) :
+    Triple (Upper (Atom (ready q d a r v k))) (collect q d a L ask pay)
+      (Plus (Atom (pt r (.int (k+v)))) (Atom (pt r (.int k)))) := by
+  apply link q d L localAsk response
+  · exact (finish_selected (yes := pay) (no := [cmd| free(a)]) q d L true prog spec).weaken
+      (upper_unique (pt_unique _ _))
+  · exact (finish_selected (yes := pay) (no := [cmd| free(a)]) q d L false (.free (.val _))
+      (dispose_upper a (.int v) (pt r (.int k)))).weaken (upper_unique (pt_unique _ _))
+
 theorem payment (prog : Program pay)
     (spec : Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k))))) pay
       (Upper (Atom (pt r (.int (k+v))))))

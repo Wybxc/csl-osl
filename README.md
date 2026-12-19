@@ -419,13 +419,33 @@ dangling pointer can detect the reserved address. Even a postcondition
 invariant under all permutations can fail to reflect an injection.
 A frame that accepts arbitrary extra cells can hide a leaked allocation.
 
-For the [two-port polling library](CSL/CommandPollLibrary.lean) the
-joint decision requirement is necessary already on its own cells.
-[Deployment](CSL/CommandPollDeployment.lean) verifies a reply format
-and both balances at one nonzero invoice on one installation, with
-universal quantification over executions. The result transfers to
-other distinct wirings, new balances and amounts, and another correct
-credit service at the same deadline.
+### What must the polling service return?
+
+The [exact local contract](CSL/CommandPollObservation.lean) can be
+recovered from the two final balances for a nonzero amount. The poller
+is a source program with only the two distinct ports for the answer
+and retry count. Both ports are separate from the invoice and ledger.
+The credit service satisfies its own contract. Starting at unit and
+zero, the poller must leave exactly these two cells, the guard must
+produce a Boolean, and both decisions must occur. A timely answer
+must be Boolean. A late answer may have any content. The count must
+be an integer. A nonnegative count is a separate protocol property.
+
+The proof [inverts cleanup](CSL/CommandPollCleanup.lean) and
+[recovers the guard](CSL/CommandPollReflection.lean) even when a late
+answer contains pointers. A [timeout](CSL/CommandPollTimeout.lean)
+can leave the answer at unit. A [cancellation](CSL/CommandPollCancel.lean)
+can make both guard values available yet free the answer too early.
+The caller then faults during cleanup.
+
+[Deployment](CSL/CommandPollDeployment.lean) needs just one full client
+triple with direct credit, amount one and initial balance zero, over
+all allocator-indexed executions. It transfers to other distinct
+wirings, new balances and amounts, and another correct credit service
+at the same deadline. For a [range of deadlines](CSL/CommandPollRange.lean)
+with the same poller, the two endpoint proofs suffice. For example, a
+poller that either approves at time `s` or leaves an unanswered request
+at time `t` meets the exact contract precisely for `s < L ≤ t`.
 
 ## Historical model and supporting proofs
 

@@ -57,7 +57,13 @@ import CSL.CommandPlacement
 import CSL.CommandUnframe
 import CSL.CommandUnframeCases
 import CSL.CommandPollLibrary
+import CSL.CommandPollCleanup
+import CSL.CommandPollReflection
+import CSL.CommandPollObservation
 import CSL.CommandPollDeployment
+import CSL.CommandPollRange
+import CSL.CommandPollTimeout
+import CSL.CommandPollCancel
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

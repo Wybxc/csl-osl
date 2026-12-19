@@ -1332,3 +1332,26 @@ run_cmd do
 #print axioms CSL.Cmd.Poll.library_iff
 #print axioms CSL.Cmd.Poll.library_timely_iff
 #print axioms CSL.Cmd.Poll.deploy
+
+#print axioms CSL.Cmd.Poll.selected_cells
+#print axioms CSL.Cmd.Poll.due_selected
+#print axioms CSL.Cmd.Poll.finish_selected
+#print axioms CSL.Cmd.Poll.payment_selected
+#print axioms CSL.Cmd.Poll.record_within
+#print axioms CSL.Cmd.Poll.invoice_frame
+#print axioms CSL.Cmd.Poll.recover_action
+#print axioms CSL.Cmd.Poll.recover_finish
+#print axioms CSL.Cmd.Embedding.pull_cell
+#print axioms CSL.Cmd.Poll.pull_selected
+#print axioms CSL.Cmd.Poll.selected_iff
+#print axioms CSL.Cmd.Poll.between
+#print axioms CSL.Cmd.Poll.interval_iff
+#print axioms CSL.Cmd.Poll.timeout_source
+#print axioms CSL.Cmd.Poll.timeout_spec
+#print axioms CSL.Cmd.Poll.timeout_selected
+#print axioms CSL.Cmd.Poll.timeout_iff
+#print axioms CSL.Cmd.Poll.timeout_not_format
+#print axioms CSL.Cmd.Poll.cancel_source
+#print axioms CSL.Cmd.Poll.cancel_spec
+#print axioms CSL.Cmd.Poll.cancel_guards
+#print axioms CSL.Cmd.Poll.cancel_fault

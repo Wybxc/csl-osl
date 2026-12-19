@@ -19,16 +19,43 @@ theorem finish_source {n : Nat} {c k : (Fin n → Loc) → Cmd Loc}
   unfold finish
   cmd_source
 
-private theorem clear (A : Nat → Bool → Prop) :
-    Triple (Upper (Atom (replies q d A))) [cmd| free(q) ;; free(d)] (Upper (Atom emp)) := by
+/-- Only the guard and ownership needed by cleanup are observable
+at this cut. In particular, a late reply need not be a Boolean. -/
+def selected (q d : Value Loc) (L : Nat) (b : Bool) : HProp Loc := fun h =>
+  (∃ x y, hsep (pt q x) (pt d y) h) ∧
+  [operand| if: *d < #(Value.int L) then *q else #false] h = some (.bool b)
+
+/-- The client can state the whole guard contract with ordinary
+points-to assertions. No ghost evaluation result is needed. -/
+theorem selected_cells (b : Bool) (h : Heap Loc) :
+    selected q d L b h ↔ ∃ (i : Int) (x : Value Loc),
+      hsep (pt q x) (pt d (.int i)) h ∧ (if i < (L : Int) then x = .bool b else b = false) := by
+  have read (x : Value Loc) (i : Int) (m : hsep (pt q x) (pt d (.int i)) h) :
+      [operand| if: *d < #(Value.int L) then *q else #false] h = some (.bool b) ↔
+      (if i < (L : Int) then x = .bool b else b = false) := by
+    have u := load_cell m
+    rw [hsep_comm] at m
+    by_cases t : i < (L : Int) <;> simp [select,less,val,u,load_cell m,t,eq_comm]
+  constructor
+  · rintro ⟨⟨x,y,m⟩,t⟩
+    cases y with
+    | int i => exact ⟨i,x,m,(read x i m).mp t⟩
+    | _ =>
+      rw [hsep_comm] at m
+      simp [select,less,val,load_cell m] at t
+  · rintro ⟨i,x,m,t⟩
+    exact ⟨⟨_,_,m⟩,(read x i m).mpr t⟩
+
+private theorem clear :
+    Triple (Upper (Atom (fun h => ∃ x y, hsep (pt q x) (pt d y) h)))
+      [cmd| free(q) ;; free(d)] (Upper (Atom emp)) := by
   apply upper_exists
-  intro i
+  intro x
   apply upper_exists
-  intro b
-  have last := dispose_upper d (.int i) emp
+  intro y
+  have last := dispose_upper d y emp
   rw [hsep_emp] at last
-  apply ((dispose_upper q (.bool b) _).bind last).strengthen
-  exact fun _ u => upper_atom.mpr (fun _ m => (upper_atom.mp u m).2)
+  exact (dispose_upper q x _).bind last
 
 private theorem due_test (b : Bool) (h) (m : due q d L b h) :
     [operand| if: *d < #(Value.int L) then *q else #false] h = some (.bool b) := by
@@ -36,6 +63,11 @@ private theorem due_test (b : Bool) (h) (m : due q d L b h) :
   have flag := load_cell v
   rw [record,hsep_comm] at v
   by_cases t : i < L <;> simp [select,less,val,flag,load_cell v,t]
+
+theorem due_selected (b : Bool) (h) (m : due q d L b h) : selected q d L b h := by
+  refine ⟨?_,due_test q d L b h m⟩
+  obtain ⟨i,x,_,t⟩ := m
+  exact ⟨_,_,t⟩
 
 theorem due_disjoint {h : Heap Loc}
     (y : hsep F (due q d L true) h) (n : hsep G (due q d L false) h) : False := by
@@ -51,17 +83,33 @@ theorem due_disjoint {h : Heap Loc}
 
 /-- Only the selected service needs to be safe on F. The proof reads
 the test from the frame and releases it after the action. -/
+theorem finish_selected (b : Bool) (prog : Program (cond b yes no))
+    (service : Triple (Upper (Atom F)) (cond b yes no) (Upper (Atom G))) :
+    Triple (Upper (Atom (hsep F (selected q d L b)))) (finish q d L yes no) (Upper (Atom G)) := by
+  let test := [operand| if: *d < #(Value.int L) then *q else #false]
+  have read : ReadOnly test := .select (.less (.load (.val _)) (.val _)) (.load (.val _)) (.val _)
+  have action := branch_owned (F := selected q d L b) b read (fun _ u => u.2) prog service
+  rw [resource_upper_atom,resource_upper_atom] at action
+  have release := frame (clear q d)
+    (.seq (.free (.val _)) (.free (.val _))) G
+  rw [resource_upper_atom,resource_upper_atom,hsep_comm emp,hsep_emp,hsep_comm] at release
+  apply action.bind
+  apply release.strengthen
+  intro s m
+  apply upper_atom.mpr
+  intro h t
+  obtain ⟨g,f,d,rfl,x,y⟩ := upper_atom.mp m t
+  exact ⟨g,f,d,rfl,x,y.1⟩
+
 theorem finish_spec (b : Bool) (prog : Program (cond b yes no))
     (service : Triple (Upper (Atom F)) (cond b yes no) (Upper (Atom G))) :
     Triple (Upper (Atom (hsep F (due q d L b)))) (finish q d L yes no) (Upper (Atom G)) := by
-  let test := [operand| if: *d < #(Value.int L) then *q else #false]
-  have read : ReadOnly test := .select (.less (.load (.val _)) (.val _)) (.load (.val _)) (.val _)
-  have action := branch_owned b read (due_test q d L b) prog service
-  rw [resource_upper_atom,resource_upper_atom] at action
-  have release := frame (clear q d (fun i x => (if i < L then x else false) = b))
-    (.seq (.free (.val _)) (.free (.val _))) G
-  rw [resource_upper_atom,resource_upper_atom,hsep_comm emp,hsep_emp,hsep_comm] at release
-  exact action.bind release
+  apply (finish_selected q d L b prog service).strengthen
+  intro s m
+  apply upper_atom.mpr
+  intro h t
+  obtain ⟨f,g,z,rfl,x,y⟩ := upper_atom.mp m t
+  exact ⟨f,g,z,rfl,x,due_selected q d L b _ y⟩
 
 /-- The prefix below is measured in the actual caller footprint.
 This is not a converse to removing an arbitrary frame. -/
@@ -85,18 +133,18 @@ theorem finish_iff {K : HProp Loc}
 
 /-- A local polling contract is sufficient for any additional caller
 state. The allocation policy is supplied by the caller's execution. -/
-theorem link (prog : Program ask)
+theorem link {A B : HProp Loc} (prog : Program ask)
     (responses : Triple (Atom (record q d 0 .unit)) ask
-      (Plus (Upper (Atom (due q d L true))) (Upper (Atom (due q d L false)))))
+      (Plus (Upper (Atom A)) (Upper (Atom B))))
     {Q R : HCtx Loc}
-    (y : Triple (Upper (Atom (hsep F (due q d L true)))) (finish q d L yes no) Q)
-    (n : Triple (Upper (Atom (hsep F (due q d L false)))) (finish q d L yes no) R) :
+    (y : Triple (Upper (Atom (hsep F A))) (finish q d L yes no) Q)
+    (n : Triple (Upper (Atom (hsep F B))) (finish q d L yes no) R) :
     Triple (Upper (Atom (hsep F (record q d 0 .unit))))
       (ask ;; finish q d L yes no) (Plus Q R) := by
   have prep := frame (responses.strengthen (upper_unique
     (cell_unique _ _ (pt_unique _ _)))) prog F
   simp only [resource_plus,resource_upper_atom,hsep_comm (record _ _ _ _) F,
-    hsep_comm (due _ _ _ _) F] at prep
+    hsep_comm A F,hsep_comm B F] at prep
   exact prep.bind (y.plus n)
 
 /-- With all the marginal guarantees, the one missing fact is a
