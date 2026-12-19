@@ -1165,3 +1165,19 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.direct_retry
 #print axioms CSL.Cmd.Settlement.staged_false
 #print axioms CSL.Cmd.Settlement.staged_retry_fails
+
+#print axioms CSL.Cmd.Permutation.policy_down
+#print axioms CSL.Cmd.Permutation.disjoint
+#print axioms CSL.Cmd.Permutation.join
+#print axioms CSL.Cmd.Literal.permute
+#print axioms CSL.Cmd.Operand.permute
+#print axioms CSL.Cmd.Source.permute
+#print axioms CSL.Cmd.Permutation.ports_iff
+#print axioms CSL.Cmd.Source.triple_iff
+#print axioms CSL.Cmd.Permutation.pt_iff
+#print axioms CSL.Cmd.Permutation.hsep_iff
+#print axioms CSL.Cmd.Permutation.atom_iff
+#print axioms CSL.Cmd.Permutation.upper_iff
+#print axioms CSL.Cmd.alias_test
+#print axioms CSL.Cmd.Settlement.verify_once
+#print axioms CSL.Cmd.Settlement.batch_live_iff

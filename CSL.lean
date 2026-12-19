@@ -9,7 +9,9 @@ import CSL.CommandUpdate
 import CSL.CommandRead
 import CSL.CommandArithmetic
 import CSL.CommandSource
+import CSL.CommandPermutation
 import CSL.CommandRenaming
+import CSL.CommandTransport
 import CSL.CommandReachable
 import CSL.CommandIsolation
 import CSL.CommandEntry
@@ -22,6 +24,7 @@ import CSL.CommandFiber
 import CSL.CommandFootprint
 import CSL.CommandSettlement
 import CSL.CommandSettlementCases
+import CSL.CommandPortContracts
 import CSL.CommandReplacement
 import CSL.CommandSettlementReplace
 import CSL.CommandSettlementObservation

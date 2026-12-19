@@ -66,8 +66,11 @@ arithmetic expression on arbitrary correlated inputs.
   unrestricted literal families can encode [lookup tables](CSL/CommandOpacity.lean).
   A source construction gives these proofs for every instantiation.
   [Renaming](CSL/CommandRenaming.lean) transports ports, heap and
-  allocator together under an involution. Faults and the entire set
-  of results are preserved. The allocator alone need not be invariant.
+  allocator together under [any address bijection](CSL/CommandPermutation.lean).
+  Faults and the entire set of results are preserved. The allocator
+  alone need not be invariant. [Contracts](CSL/CommandTransport.lean)
+  transfer when both assertions move with the heaps. Two finite wirings
+  match by a bijection exactly when they have the same aliasing.
 * [Operands](CSL/CommandRead.lean) are deterministic partial functions
   on one old heap. The [store rule](CSL/CommandUpdate.lean) checks
   safety for every input and computes the complete image for any
@@ -214,6 +217,14 @@ can be the temporary record. Even a common subproduct with the two
 original backgrounds is impossible at the service boundary. After
 cleanup the linked client has an exact result for each decision and
 admits a full product with any independent caller frame.
+
+[Checking the library once](CSL/CommandPortContracts.lean) at any two
+distinct addresses suffices for every wiring. This proof must cover all
+amounts and all allocator-indexed inputs. If the two ports coincide,
+separation makes the precondition impossible. The two-decision batch
+has an input exactly when all four client ports are distinct. Outside
+such a precondition, even a one-cell program can observe a change in
+aliasing by storing the result of comparing two ports.
 
 ### Where can a library be replaced?
 
