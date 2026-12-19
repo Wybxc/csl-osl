@@ -8,7 +8,7 @@ namespace CSL.HeapLang
 noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc]
 
-private theorem pair_fault (f : Var → Expr Loc) (x : Row Loc) (a : Allocator Loc) :
+theorem pair_fault (f : Var → Expr Loc) (x : Row Loc) (a : Allocator Loc) :
     fromInput (fun u => pair (var u) (f u)) x a none ↔ fromInput f x a none := by
   rw [fromInput_pair]
   change (fromInput f ;; ret (Value.pair x.1)) x a none ↔ _
@@ -18,7 +18,7 @@ private theorem pair_fault (f : Var → Expr Loc) (x : Row Loc) (a : Allocator L
   · exact h
   · cases h
 
-private theorem pair_exit (f : Var → Expr Loc) (x z : Row Loc) (a : Allocator Loc) :
+theorem pair_exit (f : Var → Expr Loc) (x z : Row Loc) (a : Allocator Loc) :
     fromInput (fun u => pair (var u) (f u)) x a (some z) ↔
       ∃ y, fromInput f x a (some y) ∧ z = (.pair x.1 y.1,y.2) := by
   rw [fromInput_pair]

@@ -38,9 +38,10 @@ theorem replace_before_blind (refineCall : ∀ M, Triple P c M → Triple P k M)
   obtain ⟨M,u,v⟩ := client.cut_of_blind b
   exact (refineCall M u).bind v
 
-/-- Independent of the Tightness route. A policy-insensitive generated
-program has the same complete local image in every background column. -/
-theorem Triple.independent_of_blind (t : Triple P c Q) (hc : Prog c) (b : Blind c)
+/-- It suffices to compare policies on rows admitted by the local
+precondition. The functional postcondition may be arbitrary. -/
+theorem Triple.independent_on (t : Triple P c Q) (hc : Prog c)
+    (b : ∀ ⦃s⦄, P s → ∀ ⦃x⦄, s.has x → ∀ a d, c x a = c x d)
     (R : HCtx Loc) : Triple (Sep P R) c (Sep Q R) := by
   rintro X ⟨r,h,s,T,d,e,p,g⟩
   subst r
@@ -50,7 +51,7 @@ theorem Triple.independent_of_blind (t : Triple P c Q) (hc : Prog c) (b : Blind 
       exits c X (fun x w => s.has x ∧ T.has w) y f := by
     obtain ⟨w,a,x,⟨hx,_⟩,_,v⟩ := (m.part y).mp hy
     obtain ⟨a',z⟩ := origin h (x := attach x f) ⟨x,f,hx,hf,rfl⟩
-    exact ⟨a',x,⟨hx,hf⟩,z,by rw [b x (a'.down f) (a.down w)]; exact v⟩
+    exact ⟨a',x,⟨hx,hf⟩,z,by rw [b p hx (a'.down f) (a.down w)]; exact v⟩
   refine ⟨o,ho,u,T,fun y f hy hf => (m.legal (all y f hy hf)).1,?_,q,g⟩
   apply Group.ext; intro z; rw [m.whole]
   constructor
@@ -58,6 +59,12 @@ theorem Triple.independent_of_blind (t : Triple P c Q) (hc : Prog c) (b : Blind 
     exact ⟨y,f,(m.part _).mpr ⟨f,r'⟩,(m.legal r').2,rfl⟩
   · rintro ⟨y,f,hy,hf,rfl⟩
     exact ⟨y,f,all y f hy hf,rfl⟩
+
+/-- Independent of the Tightness route. A policy-insensitive generated
+program has the same complete local image in every background column. -/
+theorem Triple.independent_of_blind (t : Triple P c Q) (hc : Prog c) (b : Blind c)
+    (R : HCtx Loc) : Triple (Sep P R) c (Sep Q R) := by
+  exact t.independent_on hc (fun _ _ x _ => b x) R
 
 end
 end CSL

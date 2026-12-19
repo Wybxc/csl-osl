@@ -23,3 +23,5 @@ import CSL.TestLimits
 import CSL.ForwardCases
 import CSL.Signal
 import CSL.DiscardCases
+import CSL.BatchCases
+import CSL.AcceptanceCases

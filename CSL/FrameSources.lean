@@ -1,6 +1,7 @@
 import CSL.FrameTests
 import CSL.Coverage
 import CSL.Witness
+import CSL.Blind
 
 /-! A test for every visible result, using only existing triples.
 A result can have different sources within a group. Only one source
@@ -57,9 +58,9 @@ policy independence at each admissible input row. Other inputs are free. -/
 theorem Triple.independent_iff_rows (t : Triple (Upper (Atom φ)) c Q) (hc : Prog c) :
     (∀ R, Triple (Sep (Upper (Atom φ)) R) c (Sep Q R)) ↔
       ∀ x, row φ x → ∀ a b, c x a = c x b := by
-  rw [t.independent_iff_atom_post hc]
   constructor
-  · intro e x hx a b
+  · intro test x hx a b
+    have e := (t.independent_iff_atom_post hc).mp test
     have p : Upper (Atom φ) (Group.one x) := upper_atom.mpr (by rintro _ rfl; exact hx)
     obtain ⟨r,hr⟩ := x.2.fresh
     obtain ⟨u,h⟩ := e _ p ⟨r,by rintro _ rfl; exact hr⟩
@@ -70,19 +71,7 @@ theorem Triple.independent_iff_rows (t : Triple (Upper (Atom φ)) c Q) (hc : Pro
     cases z with
     | none => exact iff_of_false (at_policy a).safe (at_policy b).safe
     | some y => exact ((at_policy a).mem y).trans ((at_policy b).mem y).symm
-  · intro blind s hs _
-    obtain ⟨u,g,_⟩ := t.run (spread_sees s) hs
-    refine ⟨u,?_⟩
-    rintro X ⟨r,h,b⟩
-    have eq := atom_has.mp b; subst r
-    obtain ⟨v,k,_⟩ := t.run h hs
-    refine ⟨v,k,atom_has.mpr (Group.eq_of_incl
-      (exits_mono (sub_spread h (Group.incl_refl s)) k g) ?_)⟩
-    intro y m
-    obtain ⟨a,x,hx,e⟩ := (exit_iff g y).mp m
-    have mem := seen (spread_sees s) hx
-    obtain ⟨b,q⟩ := origin h mem
-    exact (exit_iff k y).mpr ⟨b,x,q,by rw [blind x (upper_atom.mp hs mem) b a]; exact e⟩
+  · exact fun b => t.independent_on hc (fun _ u x h => b x (upper_atom.mp u h))
 
 end
 end CSL

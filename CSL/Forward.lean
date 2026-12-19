@@ -126,12 +126,15 @@ theorem active_iff (ne : p ≠ j) (gate : Filter p (atFlag f p))
   exact discard_before_atom_iff q (i := .unit) (fun _ => rfl)
     (service.submitProg j) (service.client j old n)
 
-/-- The abstract client proof needs no reference planner or loop.
-Discarding the admission result is justified before framing. -/
-theorem forward_client [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
+/-- Only the enabled destinations need ledger contracts. -/
+theorem forward_from_logs [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
     (wait : Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp)))
-    (service : Service (fromInput s)) (a : Routes Loc I) :
+    (a : Routes Loc I)
+    (logs : ∀ i : Active a, Triple (AtRow (before j (a.old i.val) (a.dest i.val)))
+      (submit (fromInput s) j) (logged j (a.dest i.val))) :
     Triple (inputs a p j) (forward f q s p j) (result a j) := by
+  have program : Prog (submit (fromInput s) j) := by
+    rw [← client_eq]; exact withParam_prog _ _
   rw [forward_code]
   rw [unit_emp] at wait
   apply ((gate.select _).strengthen (select_positive a)).bind
@@ -140,10 +143,18 @@ theorem forward_client [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p)
   intro i
   simp only [fun v => ((fromInput_prog q).discard_iff .unit v).mp wait]
   refine Triple.independent ?_
-    (.input fun _ => .seq (.free _) (.seq (.constVal _) (service.submitProg j)))
+    (.input fun _ => .seq (.free _) (.seq (.constVal _) program))
     (tight_atom _) _
   apply Triple.dispatch
-  exact (remove_signal ne _ _).bind ((Triple.const _ _).bind (service.client j _ _))
+  exact (remove_signal ne _ _).bind ((Triple.const _ _).bind (logs i))
+
+/-- The abstract client proof needs no reference planner or loop.
+Discarding the admission result is justified before framing. -/
+theorem forward_client [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
+    (wait : Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp)))
+    (service : Service (fromInput s)) (a : Routes Loc I) :
+    Triple (inputs a p j) (forward f q s p j) (result a j) := by
+  exact forward_from_logs ne gate wait a (fun _ => service.client j _ _)
 
 /-- A single live request characterizes the exact scheduler contract
 for this implementation of the ticket check. There is no condition on

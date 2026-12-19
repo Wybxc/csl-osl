@@ -126,24 +126,28 @@ private theorem change_contents (a : Allocator Loc) (f g : Heap Loc)
     rw [← Heap.join_assoc,Heap.join_comm hg.symm,Heap.join_assoc,absorb]
   · simp only [Allocator.down,ite_eq_right hf,ite_eq_right (mt d.mpr hf)]
 
-private theorem silent_keys (k : Var → Expr Loc) (fixed : ∀ s : Renaming Loc, s.act i = i)
-    {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k (i,Heap.emp) a z) (xs : List Loc) :
+private theorem reserve_keys (a : Allocator Loc) (xs : List Loc) :
     ∃ (g : Heap Loc) (b : Allocator Loc),
       (∀ q, g.get q = none ↔ q ∉ xs) ∧
       (∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) → s.heap g = g) ∧
-      ∀ z, ¬ fromInput k (i,g) b z := by
+      ∀ (k : Var → Expr Loc) (v : Value Loc), (∀ s : Renaming Loc, s.act v = v) →
+        (¬ fromInput k (v,Heap.emp) a none) →
+        (¬ fromInput k (v,g) b none) ∧
+        ∀ test : Value Loc → Prop, (∀ (s : Renaming Loc) u, test (s.act u) ↔ test u) →
+          ((∃ y, fromInput k (v,g) b (some y) ∧ test y.1) ↔
+            ∃ y, fromInput k (v,Heap.emp) a (some y) ∧ test y.1) := by
   induction xs with
-  | nil => exact ⟨Heap.emp,a,by simp,fun s _ => s.emp,silent⟩
+  | nil =>
+    exact ⟨Heap.emp,a,by simp,fun s _ => s.emp,fun _ _ _ safe => ⟨safe,fun _ _ => Iff.rfl⟩⟩
   | cons p xs ih =>
-    obtain ⟨g,b,keys,fix,no⟩ := ih
+    obtain ⟨g,b,keys,fix,run⟩ := ih
     by_cases mem : p ∈ xs
-    · refine ⟨g,b,?_,fun s e => fix s (fun q m => e q (by simp [m])),no⟩
+    · refine ⟨g,b,?_,fun s e => fix s (fun q m => e q (by simp [m])),run⟩
       intro q
       rw [keys,List.mem_cons]
       exact not_congr (or_iff_right_of_imp (by rintro rfl; exact mem)).symm
-    obtain ⟨c,absent⟩ := silent_with_fresh k (i,g) xs
-      (fun s m => Prod.ext (fixed s) (fix s m)) p mem .unit no
-    refine ⟨g.join (Heap.cell p .unit),c,?_,?_,absent⟩
+    obtain ⟨c,next⟩ := reserve_fresh xs p mem .unit b
+    refine ⟨g.join (Heap.cell p .unit),c,?_,?_,?_⟩
     · intro q
       by_cases e : q = p
       · subst q; simp [Heap.join_none]
@@ -151,6 +155,44 @@ private theorem silent_keys (k : Var → Expr Loc) (fixed : ∀ s : Renaming Loc
     · intro s m
       rw [s.join,fix s (fun q e => m q (by simp [e])),s.cell,m p (by simp)]
       rfl
+    · intro k v fixed safe
+      obtain ⟨ok,prior⟩ := run k v fixed safe
+      obtain ⟨done,later⟩ := next k (v,g) (fun s m => Prod.ext (fixed s) (fix s m)) ok
+      exact ⟨done,fun t u => (later t (fun s _ => u s)).trans (prior t u)⟩
+
+/-- One strategy preserves all renaming-invariant observations of
+the return value, for all safe public calls with data inputs. The
+external heap can contain arbitrary pointers. No comparison is made
+between the complete output heaps, or between two fixed strategies. -/
+theorem reserve_observations (a : Allocator Loc) (f : Heap Loc) :
+    ∃ b : Allocator Loc, ∀ (k : Var → Expr Loc) (v : Value Loc),
+      (∀ s : Renaming Loc, s.act v = v) →
+      (∀ a, ¬ fromInput k (v,Heap.emp) a none) →
+      ∀ test : Value Loc → Prop, (∀ (s : Renaming Loc) u, test (s.act u) ↔ test u) →
+        ((∃ y, fromInput k (v,f) b (some y) ∧ test y.1) ↔
+          ∃ y, fromInput k (v,Heap.emp) a (some y) ∧ test y.1) := by
+  obtain ⟨xs,free⟩ := f.finite
+  obtain ⟨g,b,keys,_,matchAll⟩ := reserve_keys a (xs.filter fun q => (f.get q).isSome)
+  have same (q) : f.get q = none ↔ g.get q = none := by
+    rw [keys,List.mem_filter]
+    by_cases h : q ∈ xs
+    · cases f.get q <;> simp [h]
+    · simp [free q h,h]
+  obtain ⟨c,eq⟩ := change_contents b f g same
+  refine ⟨c,fun k v fixed safe test inv => ?_⟩
+  have old := (fromInput_prog k).simulates b (v,Heap.emp) g (Heap.emp_disj _) (safe _)
+  have new := (fromInput_prog k).simulates c (v,Heap.emp) f (Heap.emp_disj _) (safe _)
+  simp only [eq,attach,Heap.emp_join] at old new
+  apply Iff.trans _ ((matchAll k v fixed (safe _)).2 test inv)
+  constructor
+  · rintro ⟨y,hit,t⟩
+    obtain ⟨u,run,e⟩ := new.2 hit
+    cases Option.some.inj e
+    exact ⟨_,(old.1 run).2,t⟩
+  · rintro ⟨y,hit,t⟩
+    obtain ⟨u,run,e⟩ := old.2 hit
+    cases Option.some.inj e
+    exact ⟨_,(new.1 run).2,t⟩
 
 /-- Transport a wholly silent policy to an arbitrary finite heap.
 Only safety on the bare input is assumed. Pointers stored in the
@@ -159,20 +201,15 @@ theorem silent_with_heap (k : Var → Expr Loc) (fixed : ∀ s : Renaming Loc, s
     (safe : ∀ a, ¬ fromInput k (i,Heap.emp) a none)
     (f : Heap Loc) {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k (i,Heap.emp) a z) :
     ∃ b : Allocator Loc, ∀ z, ¬ fromInput k (i,f) b z := by
-  obtain ⟨xs,free⟩ := f.finite
-  obtain ⟨g,b,keys,_,no⟩ := silent_keys k fixed silent (xs.filter fun q => (f.get q).isSome)
-  have same (q) : f.get q = none ↔ g.get q = none := by
-    rw [keys,List.mem_filter]
-    by_cases h : q ∈ xs
-    · cases f.get q <;> simp [h]
-    · simp [free q h,h]
-  obtain ⟨c,eq⟩ := change_contents b f g same
-  have old := (fromInput_prog k).simulates b (i,Heap.emp) g (Heap.emp_disj _) (safe _)
-  have new := (fromInput_prog k).simulates c (i,Heap.emp) f (Heap.emp_disj _) (safe _)
-  simp only [eq,attach,Heap.emp_join] at old new
-  refine ⟨c,fun z hit => ?_⟩
-  obtain ⟨y,hy,_⟩ := new.2 hit
-  exact no _ (old.1 hy).2
+  obtain ⟨b,agree⟩ := reserve_observations a f
+  have sim := (fromInput_prog k).simulates b (i,Heap.emp) f (Heap.emp_disj _) (safe _)
+  refine ⟨b,?_⟩
+  rintro (_|y) hit
+  · apply sim.safe
+    simpa only [attach,Heap.emp_join] using hit
+  obtain ⟨_,run,_⟩ := (agree k i fixed safe (fun _ => True)
+    (fun _ _ => Iff.rfl)).mp ⟨y,hit,trivial⟩
+  exact silent _ run
 
 /-- The vacancy test is expressible by the existing heap assertions. -/
 theorem vacant_iff (p : Loc) (h : Heap Loc) :

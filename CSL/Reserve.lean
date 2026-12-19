@@ -609,14 +609,22 @@ private theorem shift (p : Loc) (xs : List Loc) (spare : p ∉ xs) :
 end Reserve
 
 open Reserve in
-/-- Preserve the absence of *all* exits while adjoining a cell outside
-a finite support of the input. This includes pointers stored in values. -/
-theorem silent_with_fresh (k : Var → Expr Loc) (x : Row Loc) (xs : List Loc)
-    (fixed : ∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) → s.onRow x = x)
-    (p : Loc) (spare : p ∉ xs) (w : Value Loc)
-    {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k x a z) :
-    ∃ b : Allocator Loc, ∀ z, ¬ fromInput k (attach x (Heap.cell p w)) b z := by
+/-- Adjoining one fresh cell preserves all tests on return values that
+respect renaming outside the given support. A single policy works for
+every program and every test, including absence of any given result. -/
+theorem reserve_fresh (xs : List Loc) (p : Loc) (spare : p ∉ xs)
+    (w : Value Loc) (a : Allocator Loc) :
+    ∃ b : Allocator Loc, ∀ (k : Var → Expr Loc) (x : Row Loc),
+      (∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) → s.onRow x = x) →
+      (¬ fromInput k x a none) →
+      (¬ fromInput k (attach x (Heap.cell p w)) b none) ∧
+      ∀ test : Value Loc → Prop,
+        (∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) →
+          ∀ v, test (s.act v) ↔ test v) →
+        ((∃ y, fromInput k (attach x (Heap.cell p w)) b (some y) ∧ test y.1) ↔
+          ∃ y, fromInput k x a (some y) ∧ test y.1) := by
   obtain ⟨d,stay,_⟩ := shift p xs spare
+  refine ⟨d.policy a,fun k x fixed safe => ?_⟩
   have same : d.row x = x := by
     obtain ⟨n,e⟩ := d.row_limit x
     rw [← e n (Nat.le_refl _)]
@@ -624,10 +632,38 @@ theorem silent_with_fresh (k : Var → Expr Loc) (x : Row Loc) (xs : List Loc)
     induction n with
     | zero => rfl
     | succ n ih => rw [move_step,ih,fixed _ (stay n)]
-  refine ⟨d.policy a,fun z bad => ?_⟩
-  have h := d.with_cell a _ w (d.offers a w) k x (silent none) z
+  have h := d.with_cell a _ w (d.offers a w) k x safe
   rw [same] at h
-  obtain ⟨_,m,_⟩ := h.mp bad
+  refine ⟨fun bad => ?_,fun test inv => ?_⟩
+  · obtain ⟨_,_,z⟩ := (h none).mp bad; contradiction
+  have stable (y : Row Loc) : test (d.row y).1 ↔ test y.1 := by
+    obtain ⟨n,e⟩ := d.row_limit y
+    rw [← e n (Nat.le_refl _)]
+    clear e
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [move_step]; exact (inv _ (stay n) _).trans ih
+  constructor
+  · rintro ⟨_,hit,t⟩
+    obtain ⟨y,m,e⟩ := (h _).mp hit
+    cases Option.some.inj e
+    exact ⟨y,m,(stable y).mp t⟩
+  · rintro ⟨y,m,t⟩
+    exact ⟨_,(h _).mpr ⟨y,m,rfl⟩,(stable y).mpr t⟩
+
+/-- Preserve the absence of *all* exits while adjoining a cell outside
+a finite support of the input. This includes pointers stored in values. -/
+theorem silent_with_fresh (k : Var → Expr Loc) (x : Row Loc) (xs : List Loc)
+    (fixed : ∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) → s.onRow x = x)
+    (p : Loc) (spare : p ∉ xs) (w : Value Loc)
+    {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k x a z) :
+    ∃ b : Allocator Loc, ∀ z, ¬ fromInput k (attach x (Heap.cell p w)) b z := by
+  obtain ⟨b,agree⟩ := reserve_fresh xs p spare w a
+  obtain ⟨safe,test⟩ := agree k x fixed (silent none)
+  refine ⟨b,?_⟩
+  rintro (_|y) hit
+  · exact safe hit
+  obtain ⟨t,m,_⟩ := (test (fun _ => True) (fun _ _ _ => Iff.rfl)).mp ⟨y,hit,trivial⟩
   exact silent _ m
 
 /-- A silent run at an address-independent input on the empty heap

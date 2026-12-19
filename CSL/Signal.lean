@@ -63,6 +63,15 @@ private theorem recover_one (ne : p ≠ j) (gate : Filter p (atFlag f p))
   rw [unit_emp]
   exact recover_discard q (fun _ => rfl) vac h test
 
+theorem erase_wait (t : Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp))) :
+    forward f q s p j = forward f (fun _ => unit) s p j := by
+  have dummy : Triple (AtRow (Value.unit,Heap.emp)) (fromInput (fun _ => unit))
+      (Upper (Atom (Loc := Loc) fun _ => emp)) := (Triple.const _ .unit).eachOut rfl
+  rw [unit_emp] at t
+  rw [forward_code,forward_code]
+  simp only [fun v => ((fromInput_prog q).discard_iff .unit v).mp t,
+    fun v => ((fromInput_prog (fun _ => unit)).discard_iff .unit v).mp dummy]
+
 /-- Factor the actual batch contract before establishing any property
 of the submission library. The second test omits the original wait. -/
 theorem signal_split [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
@@ -72,16 +81,8 @@ theorem signal_split [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
     Triple P (forward f q s p j) Q ↔
       Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp)) ∧
       Triple P (forward f (fun _ => unit) s p j) Q := by
-  have erase (t : Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp))) :
-      forward f q s p j = forward f (fun _ => unit) s p j := by
-    have dummy : Triple (AtRow (Value.unit,Heap.emp)) (fromInput (fun _ => unit))
-        (Upper (Atom (Loc := Loc) fun _ => emp)) := (Triple.const _ .unit).eachOut rfl
-    rw [unit_emp] at t
-    rw [forward_code,forward_code]
-    simp only [fun v => ((fromInput_prog q).discard_iff .unit v).mp t,
-      fun v => ((fromInput_prog (fun _ => unit)).discard_iff .unit v).mp dummy]
   obtain ⟨r,u⟩ := inh
-  refine ⟨fun full => ?_,fun t => by rw [erase t.1]; exact t.2⟩
+  refine ⟨fun full => ?_,fun t => by rw [erase_wait t.1]; exact t.2⟩
   have t := full.weaken free
   have wait : Triple (UnitAtom emp) (fromInput q) (Upper (Atom fun _ => emp)) := by
     obtain ⟨x,hx,one⟩ := t.some_row u
@@ -99,7 +100,7 @@ theorem signal_split [Nonempty I] (ne : p ≠ j) (gate : Filter p (atFlag f p))
     have wEq : w = received p j (a.dest i.val) (a.old i.val) := (z _).mp m
     subst w
     exact recover_one ne gate _ _ (d m ml) one
-  rw [erase wait] at full
+  rw [erase_wait wait] at full
   exact ⟨wait,full⟩
 
 /-- Any satisfiable refinement of the declared batch suffices. The

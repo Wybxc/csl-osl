@@ -94,7 +94,7 @@ theorem countdown_full {p : Loc} {h : Heap Loc} (n : Nat)
   · rintro ⟨m,u⟩; exact ((countdown n m e a z).mp u).2
   · exact fun u => ⟨n+1,(countdown n _ e a z).mpr ⟨Nat.le_refl _,u⟩⟩
 
-private theorem coin_eval (x : Row Loc) (a : Allocator Loc) (z) :
+theorem coin_eval (x : Row Loc) (a : Allocator Loc) (z) :
     fromInput coin x a z ↔ z = some (.bool true,x.2) ∨ z = some (.bool false,x.2) := by
   constructor
   · rintro ⟨b,u⟩; cases b

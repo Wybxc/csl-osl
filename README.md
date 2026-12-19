@@ -297,6 +297,28 @@ for arbitrary whole-slice postconditions. Two distinct possible passing
 rows force silence on rejection. With just one, a store can turn a
 rejected row into a duplicate of the unique success.
 
+## How much of the ledger must a test inspect?
+
+A [batch test](CSL/Batch.lean) pairs each request with its reply.
+For data without locations, checking exactly these pairs and a heap
+assertion with a common vacancy recovers every individual answer set,
+including empty sets. One [strategy](CSL/Vacancy.lean) preserves all
+renaming-invariant tests on replies beside any prescribed finite heap.
+A [partial deterministic prefix](CSL/Deterministic.lean) permits an
+unrestricted public cut. [Boolean choice](CSL/BatchCases.lean) shows
+why policy independence of a prefix alone is insufficient.
+
+For the fixed [forwarder](CSL/Acceptance.lean), checking exactly the
+returned entries and vacancy of the released signal already recovers
+the ledger and payload guarantees. The two necessary and sufficient
+library obligations are the discarded-call contract and both Boolean
+[projected decisions](CSL/Decision.lean) with empty heap at each
+enabled key. A [receipt with a released pointer](CSL/AcceptanceCases.lean)
+in the ignored field meets these obligations. For arbitrary passing
+libraries, the test guarantees a new deployment precisely when its
+enabled destinations were covered. The two deployments can have
+different ledgers, gates and payloads.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
