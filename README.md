@@ -269,6 +269,39 @@ The answer depends on what the next client can do.
   characterize the Kleisli extensions of semantic arrows. Program
   construction remains a separate requirement.
 
+### Does the client own this handle?
+
+Consider `if: x = #() then ref #() else x`. The caller can request a
+fresh cell or forward an address on the empty heap. An address alone
+does not tell the client which of the two calls took place.
+
+[Universal contracts](CSL/Saturation.lean) can require less information
+than replaying each actual execution. For every client that is safe and
+collectively live on every allowed input, an extra intermediate state
+must give a visible outcome already attained by some actual input. The
+input can depend on the client. This gives the largest enlargement that
+preserves all such contracts. It supports sequential calls and unions of
+sets of possible executions. [An upper atom](CSL/Admission.lean) can be
+tested one row and policy at a time for a fusion-closed entrance, even
+if the target postcondition relates different outputs.
+
+[Handle issuance](CSL/Handle.lean) admits an exact public boundary.
+Allow any nonempty group of legal requests, including the possibility of
+requesting a fresh cell alone. For a client to be able to use an ordinary
+cut for every valid postcondition, the following bounds apply to the
+**whole client class**.
+
+* For all public unary bodies, it is necessary and sufficient to allow
+  at least one forwarded address.
+* For all bodies with an extra fixed value, allow each address occurring
+  inside that value and one other address.
+
+[The proof](CSL/HandleScope.lean) uses renaming and ordinary local
+simulation. If a whole class of addresses is missing, a client can free
+and test reuse just in that class. The same module gives a legal state
+admitted by all the common contracts whose individual future observations
+match no single execution of the library.
+
 ## How much does the input type matter?
 
 Changing the input type makes a difference. For the two linked

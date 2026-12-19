@@ -30,3 +30,4 @@ import CSL.Coin
 import CSL.UniformLabel
 import CSL.FutureCases
 import CSL.Result
+import CSL.HandleScope
