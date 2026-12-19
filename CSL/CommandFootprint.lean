@@ -79,5 +79,61 @@ theorem cell_unique (p v : Value Loc) (single : ∀ ⦃h g⦄, F h → F g → h
   rintro _ _ ⟨_,_,_,rfl,b,k⟩ ⟨_,_,_,rfl,e,a⟩
   rw [pt_unique _ _ b e,single k a]
 
+
+/-- An actual whole heap may contribute to several summands. Keep
+only its actual compatible splits for each local contribution. -/
+theorem resource_sumOf [Nonempty I] (F : HProp Loc) (A : I → HCtx Loc) :
+    Resource F (SumOf A) = SumOf (fun i => Resource F (A i)) := by
+  funext r
+  apply propext
+  constructor
+  · rintro ⟨_,⟨s,rfl,a⟩,whole,part⟩
+    let t (i : I) : Group (Heap Loc) := ⟨fun g => r.has g ∧ hsep (s i).has F g,by
+      obtain ⟨h,m⟩ := (s i).live
+      obtain ⟨f,d,b,u⟩ := part h ⟨i,m⟩
+      exact ⟨_,u,h,f,d,rfl,m,b⟩⟩
+    refine ⟨t,?_,fun i => ⟨s i,a i,fun _ m => m.2,?_⟩⟩
+    · apply Group.ext
+      intro g
+      constructor
+      · intro m
+        obtain ⟨h,f,d,e,⟨i,v⟩,b⟩ := whole g m
+        exact ⟨i,m,h,f,d,e,v,b⟩
+      · rintro ⟨_,v,_⟩
+        exact v
+    · intro h m
+      obtain ⟨f,d,b,u⟩ := part h ⟨i,m⟩
+      exact ⟨f,d,b,u,h,f,d,rfl,m,b⟩
+  · rintro ⟨t,rfl,parts⟩
+    obtain ⟨s,e⟩ := Classical.axiomOfChoice (fun i => parts i)
+    refine ⟨Group.merge s,⟨s,rfl,fun i => (e i).1⟩,?_,?_⟩
+    · rintro g ⟨i,m⟩
+      obtain ⟨h,f,d,x,v,b⟩ := (e i).2.1 g m
+      exact ⟨h,f,d,x,⟨i,v⟩,b⟩
+    · rintro h ⟨i,m⟩
+      obtain ⟨f,d,b,v⟩ := (e i).2.2 h m
+      exact ⟨f,d,b,i,v⟩
+
+theorem resource_plus (F : HProp Loc) (P Q : HCtx Loc) :
+    Resource F (Plus P Q) = Plus (Resource F P) (Resource F Q) := by
+  unfold Plus
+  rw [resource_sumOf]
+  congr 1
+  funext b; cases b <;> rfl
+
+theorem resource_fusion (F : HProp Loc) (P : HCtx Loc) :
+    Resource F (Fusion P) = Fusion (Resource F P) := by
+  funext r
+  apply propext
+  constructor
+  · rintro ⟨s,⟨J,inst,m⟩,w,p⟩
+    refine ⟨J,inst,?_⟩
+    rw [← resource_sumOf F (fun _ : J => P)]
+    exact ⟨s,m,w,p⟩
+  · rintro ⟨J,inst,m⟩
+    rw [← resource_sumOf F (fun _ : J => P)] at m
+    obtain ⟨s,u,w,p⟩ := m
+    exact ⟨s,⟨J,inst,u⟩,w,p⟩
+
 end
 end CSL.Cmd

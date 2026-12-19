@@ -1243,3 +1243,23 @@ run_cmd do
 #print axioms CSL.Cmd.Vouchers.linked
 #print axioms CSL.Cmd.Vouchers.prepare
 #print axioms CSL.Cmd.Vouchers.cycle_fault
+
+#print axioms CSL.Cmd.resource_sumOf
+#print axioms CSL.Cmd.resource_plus
+#print axioms CSL.Cmd.resource_fusion
+#print axioms CSL.Cmd.Reachable.from_port
+#print axioms CSL.Cmd.Reachable.same_end
+#print axioms CSL.Cmd.Source.preserve_unreachable
+#print axioms CSL.Cmd.Source.payload_bound
+#print axioms CSL.Cmd.Invoices.source
+#print axioms CSL.Cmd.Invoices.balances_cons
+#print axioms CSL.Cmd.Invoices.all_balances
+#print axioms CSL.Cmd.Invoices.installed
+#print axioms CSL.Cmd.Invoices.direct_spec
+#print axioms CSL.Cmd.Invoices.staged_spec
+#print axioms CSL.Cmd.Invoices.live_iff
+#print axioms CSL.Cmd.Invoices.required
+#print axioms CSL.Cmd.Invoices.upper_required
+#print axioms CSL.Cmd.Invoices.sharp
+#print axioms CSL.Cmd.Invoices.discard
+#print axioms CSL.Cmd.Invoices.reorder

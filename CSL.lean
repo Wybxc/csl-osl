@@ -39,6 +39,11 @@ import CSL.CommandRedeem
 import CSL.CommandVoucherRun
 import CSL.CommandVoucherPay
 import CSL.CommandVoucherCases
+import CSL.CommandPayload
+import CSL.CommandInvoices
+import CSL.CommandInvoiceServices
+import CSL.CommandInvoicePorts
+import CSL.CommandInvoiceOrder
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

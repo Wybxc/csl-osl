@@ -323,6 +323,45 @@ balances and extra caller data can vary together across the group.
 There is no uniform bound on the counts. The independent frame proof
 uses exact answers per batch even if the public contract is weaker.
 
+### Consuming invoices with different amounts
+
+Each initial invoice has its own integer cell. The caller links a
+[two-port library](CSL/CommandInvoices.lean) once per invoice, always
+using the same ledger. The wiring is static. The amounts come from
+the heap. Each call consumes its invoice, with both a credit and a
+decline possible. The [implementations](CSL/CommandInvoiceServices.lean)
+either read the amount directly or allocate a temporary copy using
+the invoice cell itself as the output slot.
+
+```text
+*a := alloc(*a)
+choose(*r := *r + **a, skip)
+free(*a)
+free(a)
+```
+
+The [ordinary frame](CSL/CommandFootprint.lean) distributes over
+nonempty sums. Use it to carry the remaining records through both
+contributions. The final ledger contains the initial balance plus
+the sum of any subsequence of the amounts. Every such balance occurs.
+[Reordering](CSL/CommandInvoiceOrder.lean) and replacing the library
+together is valid before any suffix, even with correlated caller data.
+
+[How many ports are needed?](CSL/CommandInvoicePorts.lean) For `n`
+distinct invoices and a separate ledger, the exact contract needs
+`n + 1` ports whenever an amount is nonzero. This includes cancelling
+amounts such as `7` and `-7`. An upper bound alone needs just `n`.
+Always discarding the invoices meets it, and is exact for all-zero
+amounts. Both bounds are attained.
+
+The [reason](CSL/CommandPayload.lean) depends on the layout. From a
+fixed initial heap, each port reaches at most one terminal cell along
+pointer-valued loads. Originally occupied unreachable cells cannot be
+changed even by loops with allocation. This bound counts separately
+stored non-pointer cells that can change on any normal exit. It does
+not limit the length of a pointer chain or the amount of information
+stored in a single integer.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
