@@ -1,4 +1,5 @@
 import CSL.Tickets
+import CSL.FilterTests
 import CSL.Relay
 
 /-! A lexical forwarding client with three separately scoped libraries.
@@ -76,32 +77,24 @@ theorem forward_eq {k : Comp Loc} (plan : Planner k)
     (plan.waitProg.discard_iff start v).mp old,
     ((fromInput_prog q).discard_iff .unit v).mp wait]
 
-/-- On an enabled input the deterministic prefix can be cancelled.
-The remaining precondition is a single ledger. -/
-theorem active_tail (ne : p ≠ j) (gate : Filter p (atFlag f p))
-    (old : Value Loc) (n : Nat) (Q : Ctx Loc) :
-    Triple (AtRow (received p j n old)) (forward f q s p j) Q ↔
-      Triple (AtRow (.unit,Heap.cell j old))
+/-- Cancel the deterministic prefix without dropping any of the payload. -/
+theorem active_frame (ne : p ≠ j) (gate : Filter p (atFlag f p))
+    (old : Value Loc) (n : Nat) (Q : Ctx Loc) {payload : Heap Loc}
+    (d : (received p j n old).2.disj payload) :
+    Triple (AtRow (attach (received p j n old) payload)) (forward f q s p j) Q ↔
+      Triple (AtRow (.unit,(Heap.cell j old).join payload))
         (fromInput q ;; constVal (request n) ;; submit (fromInput s) j) Q := by
-  let x := received p j n old
-  have on : flagged p true x.2 := Heap.join_owned (Heap.get_cell _ _)
-  have accepted : Triple (AtRow x) (atFlag f p) (AtRow x) := by
-    apply (gate.select _).strengthen
-    intro r z
-    refine ⟨upper_atom.mpr ?_,lower_upper_atom.mpr ⟨x,(z x).mpr rfl,on⟩,?_⟩
-    · intro y hy
-      have e : y = x := (z y).mp hy
-      subst y; exact ⟨true,on⟩
-    · intro u hu y
-      rw [hu,z y]
-      exact and_iff_left_of_imp (by change y = x → _; rintro rfl; exact on)
-  have erase := remove_signal ne n old
-  have start : Triple (AtRow (Value.unit,Heap.cell j old)) (constVal .unit)
-      (AtRow (Value.unit,Heap.cell j old)) := Triple.const _ _
+  let x := attach (received p j n old) payload
+  have on : flagged p true x.2 := Heap.join_owned (Heap.join_owned (Heap.get_cell _ _))
+  have accepted : Triple (AtRow x) (atFlag f p) (AtRow x) :=
+    Triple.point fun a z => (gate.eval x ⟨true,on⟩ a z).trans (and_iff_right on)
+  have erase := (remove_signal ne n old).frame_row (.free _) d
+  have start : Triple (AtRow (Value.unit,(Heap.cell j old).join payload)) (constVal .unit)
+      (AtRow (Value.unit,(Heap.cell j old).join payload)) := Triple.const _ _
   rw [forward_code,accepted.bind_point_iff]
   have e : Triple (AtRow x) (CSL.free (.loc p) ;;
         (constVal .unit ;; fromInput q ;; constVal (request n) ;; submit (fromInput s) j)) Q ↔
-      Triple (AtRow (.unit,Heap.cell j old))
+      Triple (AtRow (.unit,(Heap.cell j old).join payload))
         (fromInput q ;; constVal (request n) ;; submit (fromInput s) j) Q := by
     rw [erase.bind_point_iff]
     simp only [seq_assoc]
@@ -111,6 +104,16 @@ theorem active_tail (ne : p ≠ j) (gate : Filter p (atFlag f p))
   intro r z y hy
   have eq : y = x := (z y).mp hy
   subst y; rfl
+
+/-- On an enabled input the deterministic prefix can be cancelled.
+The remaining precondition is a single ledger. -/
+theorem active_tail (ne : p ≠ j) (gate : Filter p (atFlag f p))
+    (old : Value Loc) (n : Nat) (Q : Ctx Loc) :
+    Triple (AtRow (received p j n old)) (forward f q s p j) Q ↔
+      Triple (AtRow (.unit,Heap.cell j old))
+        (fromInput q ;; constVal (request n) ;; submit (fromInput s) j) Q := by
+  simpa only [attach,Heap.join_emp] using
+    active_frame (q := q) (s := s) ne gate old n Q (Heap.disj_emp _)
 
 /-- Necessity already follows on one enabled input, without payload
 or a lower bound for either decision. The reverse direction needs no

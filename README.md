@@ -273,6 +273,20 @@ strictly stronger. [Two complete implementations and counterexamples](CSL/Forwar
 also show how a real leak at every return can pass a test that inspects
 both decisions and the ledger but allows extra cells.
 
+There is also a [batch test](CSL/Signal.lean). Use **any satisfiable
+refinement** of the declared input family. In addition to safety and
+progress, it suffices to check that every final heap leaves the released
+signal address vacant. If a unit-input wait leaks, renaming can move a
+leaked cell to this address. The [proof](CSL/Vacancy.lean) handles
+arbitrary finite payloads, including stored pointers. Giving the library
+the signal address invalidates the test.
+
+For the [filter contract](CSL/FilterTests.lean), test each passing row
+alone and paired with each rejected row. These ordinary triples suffice
+for arbitrary whole-slice postconditions. Two distinct possible passing
+rows force silence on rejection. With just one, a store can turn a
+rejected row into a duplicate of the unique success.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |

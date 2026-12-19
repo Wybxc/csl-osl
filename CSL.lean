@@ -21,3 +21,4 @@ import CSL.Scope
 import CSL.SnapshotCases
 import CSL.TestLimits
 import CSL.ForwardCases
+import CSL.Signal

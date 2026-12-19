@@ -434,3 +434,18 @@ run_cmd do
 #print axioms CSL.Relay.unclaimed_ok
 #print axioms CSL.Relay.unclaimed_not_planner
 #print axioms CSL.Relay.extra_cell
+
+#print axioms CSL.HeapLang.silent_with_fresh
+#print axioms CSL.HeapLang.lift_at_heap
+#print axioms CSL.HeapLang.silent_with_heap
+#print axioms CSL.HeapLang.vacant_iff
+#print axioms CSL.HeapLang.recover_discard
+#print axioms CSL.HeapLang.disclosed_slot
+#print axioms CSL.filter_tests_iff
+#print axioms CSL.filter_exact_iff
+#print axioms CSL.Gate.Filter.eval
+#print axioms CSL.overwrite_filter
+#print axioms CSL.Triple.some_row
+#print axioms CSL.Relay.active_frame
+#print axioms CSL.Relay.result_clear
+#print axioms CSL.Relay.signal_iff

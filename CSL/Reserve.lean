@@ -590,9 +590,10 @@ private theorem with_cell (a b : Allocator Loc) (w : Value Loc)
 
 end Shift
 
-private theorem shift (p : Loc) :
-    ∃ d : Shift p, ∀ ys : List Loc, ∀ N : Nat, ∃ n ≥ N, (d.s n).loc p ∉ ys := by
-  obtain ⟨s,_,esc,sur,lim⟩ := shifts [] p (by simp)
+private theorem shift (p : Loc) (xs : List Loc) (spare : p ∉ xs) :
+    ∃ d : Shift p, (∀ n q, q ∈ xs → (d.s n).loc q = q) ∧
+      ∀ ys : List Loc, ∀ N : Nat, ∃ n ≥ N, (d.s n).loc p ∉ ys := by
+  obtain ⟨s,stay,esc,sur,lim⟩ := shifts xs p spare
   let d : Shift p :=
     { s := s
       loc := fun q => Classical.choose (lim q)
@@ -603,11 +604,32 @@ private theorem shift (p : Loc) :
         obtain ⟨q,i,u⟩ := sur t ne
         obtain ⟨j,v⟩ := (choose_spec (lim q)).2
         exact ⟨q,(v (i+j) (by omega)).symm.trans (u _ (by omega))⟩ }
-  exact ⟨d,esc⟩
+  exact ⟨d,stay,esc⟩
 
 end Reserve
 
 open Reserve in
+/-- Preserve the absence of *all* exits while adjoining a cell outside
+a finite support of the input. This includes pointers stored in values. -/
+theorem silent_with_fresh (k : Var → Expr Loc) (x : Row Loc) (xs : List Loc)
+    (fixed : ∀ s : Renaming Loc, (∀ q ∈ xs, s.loc q = q) → s.onRow x = x)
+    (p : Loc) (spare : p ∉ xs) (w : Value Loc)
+    {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k x a z) :
+    ∃ b : Allocator Loc, ∀ z, ¬ fromInput k (attach x (Heap.cell p w)) b z := by
+  obtain ⟨d,stay,_⟩ := shift p xs spare
+  have same : d.row x = x := by
+    obtain ⟨n,e⟩ := d.row_limit x
+    rw [← e n (Nat.le_refl _)]
+    clear e
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [move_step,ih,fixed _ (stay n)]
+  refine ⟨d.policy a,fun z bad => ?_⟩
+  have h := d.with_cell a _ w (d.offers a w) k x (silent none) z
+  rw [same] at h
+  obtain ⟨_,m,_⟩ := h.mp bad
+  exact silent _ m
+
 /-- A silent run at an address-independent input on the empty heap
 can be repeated with a prescribed cell present. It is essential to
 transport the entire policy. A finite witness for a normal output
@@ -616,21 +638,9 @@ theorem silent_with_cell (k : Var → Expr Loc) {i : Value Loc}
     (fixed : ∀ s : Renaming Loc, s.act i = i) (p : Loc) (w : Value Loc)
     {a : Allocator Loc} (silent : ∀ z, ¬ fromInput k (i,Heap.emp) a z) :
     ∃ b : Allocator Loc, ∀ z, ¬ fromInput k (i,Heap.cell p w) b z := by
-  obtain ⟨d,_⟩ := shift p
-  have same : d.row (i,Heap.emp) = (i,Heap.emp) := by
-    obtain ⟨n,e⟩ := d.row_limit (i,Heap.emp)
-    rw [← e n (Nat.le_refl _)]
-    clear e
-    induction n with
-    | zero => rfl
-    | succ n ih => rw [move_step,ih]; simp [Renaming.onRow,fixed]
-  refine ⟨d.policy a,fun z bad => ?_⟩
-  have h := d.with_cell a _ w (d.offers a w) k (i,Heap.emp) (silent none) z
-  rw [same] at h
-  have eq : attach (i,Heap.emp) (Heap.cell p w) = (i,Heap.cell p w) := by simp [attach]
-  rw [eq] at h
-  obtain ⟨_,m,_⟩ := h.mp bad
-  exact silent _ m
+  simpa only [attach,Heap.emp_join] using
+    silent_with_fresh k (i,Heap.emp) [] (fun s _ => Prod.ext (fixed s) s.emp)
+      p (by simp) w silent
 
 open Reserve in
 /-- A single reserved cell can carry arbitrary data, even when no
@@ -648,7 +658,7 @@ theorem reserve_cell (p : Loc) :
         ∀ (k : Var → Expr Loc) x, ¬ fromInput k x a none → ∀ z,
           fromInput k (pack v x) b z ↔ ∃ y, fromInput k x a (some y) ∧ z = some (pack v y)
       (∀ a, ∃ b, ∀ v, agree a b v) ∧ (∀ b v, ∃ a, agree a b v) := by
-  obtain ⟨d,esc⟩ := shift p
+  obtain ⟨d,_,esc⟩ := shift p [] (by simp)
   let pack := fun v x => attach (d.row x) (Heap.cell p v)
   refine ⟨pack,?_,?_,fun k x a v => d.lift_fault esc k v x a,?_,?_⟩
   · intro v x
