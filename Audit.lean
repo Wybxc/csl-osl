@@ -1676,3 +1676,21 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.split_router_source
 #print axioms CSL.Cmd.Settlement.split_reports_source
 #print axioms CSL.Cmd.Settlement.pooled_gap
+
+#print axioms CSL.Cmd.Settlement.keep_after
+#print axioms CSL.Cmd.Settlement.retryOutcomes_iff
+#print axioms CSL.Cmd.Settlement.merge_retry
+#print axioms CSL.Cmd.Settlement.retry_siblings
+#print axioms CSL.Cmd.Settlement.log_outcomes
+#print axioms CSL.Cmd.Settlement.log_via_slot
+#print axioms CSL.Cmd.Settlement.log_attains
+#print axioms CSL.Cmd.Settlement.retry_mix
+#print axioms CSL.Cmd.Settlement.log_public_iff
+#print axioms CSL.Cmd.Settlement.two_good_states
+#print axioms CSL.Cmd.Settlement.missing_write_passes
+#print axioms CSL.Cmd.Settlement.missing_write_fails
+#print axioms CSL.Cmd.Settlement.write_matters
+#print axioms CSL.Cmd.Settlement.managed_outcomes
+#print axioms CSL.Cmd.Settlement.keep_outcomes
+#print axioms CSL.Cmd.Settlement.audited_outcomes
+#print axioms CSL.Cmd.Settlement.router_outcomes_iff

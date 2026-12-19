@@ -859,6 +859,39 @@ waits forever on refusals, the other on approvals. Their ordinary
 pooled log still exhibits both decisions and passes the pooled retry
 test. This example distinguishes two acceptance criteria.
 
+### Which retry logs can actually occur?
+
+The earlier retry contract requires a success whenever a retry occurs.
+It allows the group consisting of success and failure alone. The
+[three-state logger](CSL/CommandLogAlternatives.lean) rules this out.
+Failure requires an offer of the ledger address and an offer of another
+address on the **same** heap. Repeating the first choice gives success.
+Choosing the other address first avoids the retry. These witnesses use
+the same original input and policy.
+
+For any one well-formed decision with an initialized workspace, let the
+header, ledger address and workspace address be distinct. The following
+are exactly the [possible groups](CSL/CommandLogRange.lean).
+
+| No attempt | Success | Failure | Realization |
+| --- | --- | --- | --- |
+| yes | | | Prefer a different free address |
+| | yes | | Prefer the ledger address |
+| yes | yes | | Use the two preceding policies on the same input |
+| yes | yes | yes | Offer all free addresses |
+
+The third row is impossible with just one policy on that input.
+Every public postcondition for the fixed input follows from the
+four possibilities, with the workspace returned clean. Removing
+[one write](CSL/CommandMissingWrite.lean) counts non-attempts as
+successes and passes the earlier contract. It fails this sharper one.
+
+The [installed clients](CSL/CommandLogDelivery.lean) preserve the sharper
+bound in each provider and decision class with no change to the required
+reviewer contracts. Attainability of the four individual groups does
+not imply that arbitrary combinations of groups are possible across
+classes.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

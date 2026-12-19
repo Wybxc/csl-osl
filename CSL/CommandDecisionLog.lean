@@ -26,6 +26,25 @@ theorem auditedLog_source {lib : (Fin n → Loc) → Cmd Loc}
       (.seq log (.seq (.free (.load (.port 2))) (.store (.port 2) (.lit (.bool true)))))
       (.seq log (.seq (.free (.load (.port 2))) (.store (.port 2) (.lit (.bool false)))))))
 
+/-- Releasing the workspace preserves the entire log contract.
+Only the final write depends on the previously checked decision. -/
+theorem keep_after (d : Loc) (b : Bool) {L : HCtx Loc}
+    (flag : Q ⊢ᶜ Upper (Atom (fun h => h.get q = some (.bool b))))
+    (log : Triple (Resource (statusSlot d) Q)
+      (logTo (.loc q) (.loc r) (load (val (.loc d)))) (Resource (statusSlot d) L)) :
+    Triple (Resource (statusSlot d) Q) (keepDecision (.loc q) (.loc r) (.loc d))
+      (Resource (pt (.loc d) (.bool b)) L) := by
+  let x := Value.loc q
+  have back := close_frame (.loc d) (.bool b) L
+  apply (log.bind back).congr
+  rintro _ ⟨_,p,cover,_⟩ h i
+  obtain ⟨g,f,_,rfl,j,_⟩ := cover _ i
+  have read : load (val x) (g.join f) = some (.bool b) :=
+    Heap.join_owned (upper_atom.mp (flag p) j)
+  unfold keepDecision
+  rw [branch,show load (val (.loc q)) (g.join f) = some (.bool b) from read]
+  cases b <;> rfl
+
 /-- A slice certified by the reviewer keeps its own retry guarantee.
 The root holds the decision only after the last release. -/
 theorem keep_decision (d : Loc) (b : Bool)
@@ -42,15 +61,7 @@ theorem keep_decision (d : Loc) (b : Bool)
     intro _ _ h _
     funext a u
     exact propext (seq_single _ (fun _ => Iff.rfl) u)
-  have back := (close_frame z (.bool b) (recorded x)).strengthen (forget_destinations x d)
-  apply (log.bind back).congr
-  rintro _ ⟨_,p,cover,_⟩ h i
-  obtain ⟨g,f,_,rfl,j,_⟩ := cover _ i
-  have read : load (val x) (g.join f) = some (.bool b) :=
-    Heap.join_owned (upper_atom.mp (flag p) j)
-  unfold keepDecision
-  rw [branch,show load (val (.loc q)) (g.join f) = some (.bool b) from read]
-  cases b <;> rfl
+  exact keep_after d b flag (log.weaken (forget_destinations x d))
 
 /-- Every contribution has its own decision and retry obligation.
 Contributions are ordinary input sums, with no new variable binding. -/

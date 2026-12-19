@@ -129,6 +129,10 @@ import CSL.CommandSelector
 import CSL.CommandRouting
 import CSL.CommandAuditRouter
 import CSL.CommandProviderGap
+import CSL.CommandLogAlternatives
+import CSL.CommandLogRange
+import CSL.CommandMissingWrite
+import CSL.CommandLogDelivery
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control
