@@ -75,6 +75,12 @@ For the allocation-and-release implementation, no predicate of visible
 heap groups suffices as a cut just after the first call. The only pointer
 observation is equality. Other outcomes need not form a product.
 
+[Read-only control](CSL/CommandControl.lean) uses a least fixed point.
+A body invariant on which the guard stays true can be joined to a live
+input group without changing its exits. [Examples](CSL/CommandLoops.lean)
+verify countdowns with no common input bound, a busy wait with only
+one returning input, and a failed guard after its cell is freed.
+
 ## Value-returning expressions
 
 Import `CSL.HeapSyntax` and open `CSL.HeapLang`. The following example is
