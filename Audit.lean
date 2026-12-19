@@ -358,3 +358,23 @@ run_cmd do
 #print axioms CSL.HeapLang.clear_branch
 #print axioms CSL.HeapLang.load_input
 #print axioms CSL.HeapLang.allocation_needs_pairing
+
+#print axioms CSL.HeapLang.rebind_generated
+#print axioms CSL.HeapLang.let_pair
+#print axioms CSL.HeapLang.unpack_nonpair
+#print axioms CSL.HeapLang.return_pair
+#print axioms CSL.HeapLang.lexical_replacement
+#print axioms CSL.HeapLang.keep_input
+#print axioms CSL.HeapLang.generated_unary_iff
+#print axioms CSL.Peers.same_heap
+#print axioms CSL.Peers.drop_handle
+#print axioms CSL.Peers.drop_peer
+#print axioms CSL.Peers.same_residue
+#print axioms CSL.Peers.same_contracts
+#print axioms CSL.Peers.release_empty_iff
+#print axioms CSL.Peers.cleanup_iff
+#print axioms CSL.Peers.retained
+#print axioms CSL.Peers.double_free
+#print axioms CSL.Peers.clients_differ
+#print axioms CSL.Peers.scrubbed
+#print axioms CSL.Peers.cleanup_framed

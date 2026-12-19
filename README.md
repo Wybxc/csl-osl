@@ -203,6 +203,16 @@ alone need not determine which input produced which output. A separate
 allocation example shows why a contract must be able to relate each
 returned pointer to its own heap.
 
+[General lexical bindings](CSL/Lexical.lean) have the same factorization.
+For each body there exists one public unary continuation on a pair that
+works with every producer. This is an existence proof using the existing
+construction witnesses. It does not implement an automatic compiler.
+When a sequence drops its first result, only the input needs to be passed
+on. [Two linked cells](CSL/Peers.lean) show the smallest contract needed
+by a caller that frees its own handle. Two implementations meet it. A
+third has exactly the same ordinary output contracts as the first at
+the specified input but makes this caller free the same cell twice.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
