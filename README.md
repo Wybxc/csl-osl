@@ -819,6 +819,46 @@ it characterizes the standalone class contracts including the
 resource shape and the expected decision. No new syntax, extra
 allocation, or runtime binding is used.
 
+### Does each provider handle both decisions?
+
+A single root cell starts as a route bit. The client picks a linked
+provider and reuses that same cell as a descriptor, so the bit is gone
+by the time the decision is written. An [acceptance test](CSL/CommandRouting.lean)
+can retain the origin in the final value of the same cell.
+
+```text
+if *d then
+    run first client
+    if *d then *d := (true,true) else *d := (true,false)
+else
+    run second client
+    if *d then *d := (false,true) else *d := (false,false)
+```
+
+All four pairs are literal constants. The two clients are fixed at
+link time. Whole-value equality suffices to decode the Boolean, with
+no dynamic pair constructor or projection. When the test passes,
+decoding the report restores the exact uninstrumented outcome for
+each input and allocator, even before a further allocation.
+
+At entry take the [product](CSL/CommandSelector.lean) of a request
+group with the two routing cells. Each provider faces exactly the
+same requests. To recover a provider's contract from the test, keep
+its actual policy assignments and add the other route using the same
+underlying requests. Only outputs of the tested provider can bear
+its mark. This argument permits different request groups on different
+tests and does not require a product at return.
+
+For the [installed audits](CSL/CommandAuditRouter.lean), both providers
+must produce both decisions, with a conditional retry guarantee in
+each of the four classes. Under the private-root assumptions, passing
+this one test is equivalent to both standalone reviewer contracts.
+Direct and staged reviewers pass, even with a pending request.
+[Two selective providers](CSL/CommandProviderGap.lean) fail. One
+waits forever on refusals, the other on approvals. Their ordinary
+pooled log still exhibits both decisions and passes the pooled retry
+test. This example distinguishes two acceptance criteria.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

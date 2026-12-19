@@ -156,13 +156,13 @@ theorem forget_decision {R : HCtx Loc}
   apply safe
   exact (branch_fault bad _ _ a _).mpr rfl
 
-theorem decision_read {g : Heap Loc} {s : Group (Heap Loc)} {b : Bool}
-    (mark : Resource (pt (.loc d) (.bool b)) Q s) (i : s.has g) :
-    g.get d = some (.bool b) := by
+theorem decision_read {g : Heap Loc} {s : Group (Heap Loc)} {v : Value Loc}
+    (mark : Resource (pt (.loc d) v) Q s) (i : s.has g) :
+    g.get d = some v := by
   obtain ⟨_,_,cover,_⟩ := mark
   obtain ⟨_,f,cut,rfl,_,j⟩ := cover g i
   rw [Heap.join_comm cut]
-  exact Heap.join_owned (show f.get d = some (.bool b) from load_one j)
+  exact Heap.join_owned (show f.get d = some v from load_one j)
 
 /-- Neither decision alone can account for the full marked log. -/
 theorem marked_both {s : Group (Heap Loc)}

@@ -8,26 +8,26 @@ namespace CSL.Cmd
 noncomputable section
 variable {Loc I : Type} [InfiniteLoc Loc] {c : Cmd Loc}
 
-/-- A converse to Input Sum. No normal result from an input class
-can belong to a different promised output class. This is a
-condition on possible exits only, with no progress hypothesis.
-Every other input class must be available to complete a test. -/
-theorem input_sum_iff [Nonempty I] {P Q : I → HCtx Loc}
-    (ready : ∀ i, ∃ r, P i r)
+/-- The whole test suite can be more restrictive than an input sum.
+Each admissible class must extend to a suite without changing that
+class. Neither unique decompositions nor product outputs are needed. -/
+theorem input_cover_iff [Nonempty I] {P Q : I → HCtx Loc} {D : HCtx Loc}
+    (parts : D ⊢ᶜ SumOf P)
+    (complete : ∀ i r, P i r → ∃ u : I → Group (Heap Loc),
+      u i = r ∧ (∀ j, P j (u j)) ∧ D (Group.merge u))
     (noCross : ∀ i r, P i r → ∀ j s, Q j s → ∀ a h g,
       r.has h → c h a (some g) → s.has g → i = j) :
-    Triple (SumOf P) c (SumOf Q) ↔ ∀ i, Triple (P i) c (Q i) := by
+    Triple D c (SumOf Q) ↔ ∀ i, Triple (P i) c (Q i) := by
   classical
-  refine ⟨?_,Triple.sumOf⟩
+  refine ⟨?_,fun calls => (Triple.sumOf calls).strengthen parts⟩
   rintro all i X ⟨r,obs,p⟩
-  obtain ⟨s,ok⟩ := Classical.axiomOfChoice ready
-  let u (j : I) := if j = i then r else s j
-  let Y (j : I) : Collect Loc (Heap Loc) := if j = i then X else spread (s j)
+  obtain ⟨u,stay,ok,suite⟩ := complete i r p
+  let Y (j : I) : Collect Loc (Heap Loc) := if j = i then X else spread (u j)
   have rows (j) : Sees (Y j) (u j) ∧ P j (u j) := by
     by_cases e : j = i
     · subst j
-      simpa [Y,u] using (And.intro obs p)
-    · simpa [Y,u,e] using (And.intro (spread_sees (Loc := Loc) (s j)) (ok j))
+      simpa [Y,stay] using (And.intro obs p)
+    · simpa [Y,e] using (And.intro (spread_sees (Loc := Loc) (u j)) (ok j))
   have same : Y i = X := ite_eq_left rfl
   let T : Collect Loc (Heap Loc) := fun a z => ∃ j, Y j a z
   have input : Sees T (Group.merge u) := by
@@ -41,7 +41,7 @@ theorem input_sum_iff [Nonempty I] {P Q : I → HCtx Loc}
       · rintro ⟨j,m⟩
         obtain ⟨a,t⟩ := origin (rows j).1 m
         exact ⟨a,j,t⟩
-  obtain ⟨_,out,v,rfl,post⟩ := all.run input ⟨u,rfl,fun j => (rows j).2⟩
+  obtain ⟨_,out,v,rfl,post⟩ := all.run input suite
   have lift {a h} (m : X a (some h)) : T a (some h) := ⟨i,same.symm ▸ m⟩
   refine ⟨v i,sees_extend obs (fun _ _ m => step_safe out (lift m)) ?_,post i⟩
   intro g
@@ -56,6 +56,25 @@ theorem input_sum_iff [Nonempty I] {P Q : I → HCtx Loc}
     have e := noCross i _ p j _ (post j) a h g (seen obs m) w k
     exact e.symm ▸ k
 
+/-- A converse to Input Sum. No normal result from an input class
+can belong to a different promised output class. This is a
+condition on possible exits only, with no progress hypothesis.
+Every other input class must be available to complete a test. -/
+theorem input_sum_iff [Nonempty I] {P Q : I → HCtx Loc}
+    (ready : ∀ i, ∃ r, P i r)
+    (noCross : ∀ i r, P i r → ∀ j s, Q j s → ∀ a h g,
+      r.has h → c h a (some g) → s.has g → i = j) :
+    Triple (SumOf P) c (SumOf Q) ↔ ∀ i, Triple (P i) c (Q i) := by
+  classical
+  apply input_cover_iff (fun _ m => m) _ noCross
+  intro i r p
+  obtain ⟨s,ok⟩ := Classical.axiomOfChoice ready
+  let u (j : I) := if j = i then r else s j
+  have rows (j) : P j (u j) := by
+    by_cases e : j = i
+    · subst j; simpa [u] using p
+    · simpa [u,e] using (ok j)
+  exact ⟨u,ite_eq_left rfl,rows,u,rfl,rows⟩
 
 /-- The error marker is the unit value. A missing output cell faults. -/
 private def verifyMark (z : Value Loc) (b : Bool) : Cmd Loc :=

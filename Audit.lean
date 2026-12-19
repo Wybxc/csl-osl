@@ -1653,3 +1653,26 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.checked_authorize_source
 #print axioms CSL.Cmd.Settlement.checked_contrary_source
 #print axioms CSL.Cmd.Settlement.checked_consent
+
+#print axioms CSL.Cmd.input_cover_iff
+#print axioms CSL.Cmd.selector_suite
+#print axioms CSL.Cmd.selector_sum
+#print axioms CSL.Cmd.selector_iff
+#print axioms CSL.Cmd.reportBy_source
+#print axioms CSL.Cmd.dropProvider_source
+#print axioms CSL.Cmd.drop_at
+#print axioms CSL.Cmd.reportBy_erase
+#print axioms CSL.Cmd.reportBy_iff
+#print axioms CSL.Cmd.Settlement.audit_router_source
+#print axioms CSL.Cmd.Settlement.audit_router_iff
+#print axioms CSL.Cmd.Settlement.route_ready
+#print axioms CSL.Cmd.Settlement.routed_review
+#print axioms CSL.Cmd.Settlement.two_reviews
+#print axioms CSL.Cmd.Settlement.two_reviews_source
+#print axioms CSL.Cmd.Settlement.deliver_report
+#print axioms CSL.Cmd.Settlement.onlyDecision_source
+#print axioms CSL.Cmd.Settlement.only_decision
+#print axioms CSL.Cmd.Settlement.only_log
+#print axioms CSL.Cmd.Settlement.split_router_source
+#print axioms CSL.Cmd.Settlement.split_reports_source
+#print axioms CSL.Cmd.Settlement.pooled_gap
