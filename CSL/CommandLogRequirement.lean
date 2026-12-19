@@ -43,23 +43,15 @@ private theorem recover {s : Embedding Loc} {h : Heap Loc}
       rw [s.put,sr,Option.map_some,eq,cell,e,Heap.put_join (clear sr)]
     exact .inr ⟨v,by rw [hsep_comm]; exact (cell_split r).mpr ⟨_,vacant,by simp,back⟩⟩
 
-/-- Place a single legal test slot beside each input. The test may
-exclude one old address, and the exit predicate can be obtained
-from the observed behaviour of different logging suffixes. -/
-theorem recover_decisions {G : HProp Loc} (old : Value Loc)
-    (src : Source lib) (ι : Fin n → Loc)
-    (room : P ⊢ᶜ Upper (Atom (fun h =>
-      ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h)))
-    (test : Triple (Resource (fun f => ∃ t, old ≠ .loc t ∧
-      hsep (pt (.loc d) (.loc t)) (pt (.loc t) .unit) f) P) (lib ι) (Upper (Atom G)))
-    (detect : ∀ (g : Heap Loc) t, q ≠ d → q ≠ t → r ≠ d → r ≠ t → d ≠ t →
-      g.get d = some (.loc t) → g.get t = some .unit → G g →
-      hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
-        (pt (.loc d) (.loc t)) g) :
-    Triple P (lib ι) (Upper (Atom (releasable (.loc q) (.loc r)))) := by
-  apply src.recover_upper ι _ test
-  intro u p h v
-  obtain ⟨xs,qx,rx,ports,dx,input⟩ := upper_atom.mp (room p) v
+/-- Choose the test address separately on each input. The names in xs
+are fixed by the placement, including the visible decision address. -/
+theorem place_status {xs : List Loc} {h : Heap Loc}
+    (old : Value Loc) (dx : d ∉ xs) (input : within xs h) :
+    ∃ f, (∃ t, old ≠ .loc t ∧ hsep (pt (.loc d) (.loc t)) (pt (.loc t) .unit) f) ∧
+      h.disj f ∧ ∃ s : Embedding Loc, (∀ x ∈ xs, s.loc x = x) ∧ s.heap h = h.join f ∧
+        ∃ t, t ∉ xs ∧ d ≠ t ∧
+          s.heap Heap.emp = (Heap.cell t .unit).join (Heap.cell d (.loc t)) ∧
+          ∀ g, (s.heap g).get d = some (.loc t) ∧ (s.heap g).get t = some .unit := by
   let avoid : List Loc := match old with | .loc b => [b] | _ => []
   obtain ⟨fresh,away,_⟩ := InfiniteLoc.distinct (d :: xs ++ avoid)
   let t := fresh 0
@@ -81,18 +73,39 @@ theorem recover_decisions {G : HProp Loc} (old : Value Loc)
   have emp : s.heap Heap.emp = f := by
     simpa using place Heap.emp (by intro _ _ j; contradiction)
   refine ⟨f,⟨t,diff,_,_,dis.symm,Heap.join_comm dis,by simp,by simp⟩,input.disjoint clear,
-    s,funext (fun i => fix _ (ports i)),place h input,?_⟩
-  intro g proof
+    s,fix,place h input,t,a.2,dt,emp,?_⟩
   have ptr : f.get d = some (.loc t) := by
     unfold f
     rw [Heap.join_comm dis]
     exact Heap.join_owned (Heap.get_cell ..)
   have slotVal : f.get t = some .unit := Heap.join_owned (Heap.get_cell ..)
+  exact fun g => ⟨keep g _ _ ptr,keep g _ _ slotVal⟩
+
+/-- Place a single legal test slot beside each input. The test may
+exclude one old address, and the exit predicate can be obtained
+from the observed behaviour of different logging suffixes. -/
+theorem recover_decisions {G : HProp Loc} (old : Value Loc)
+    (src : Source lib) (ι : Fin n → Loc)
+    (room : P ⊢ᶜ Upper (Atom (fun h =>
+      ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h)))
+    (test : Triple (Resource (fun f => ∃ t, old ≠ .loc t ∧
+      hsep (pt (.loc d) (.loc t)) (pt (.loc t) .unit) f) P) (lib ι) (Upper (Atom G)))
+    (detect : ∀ (g : Heap Loc) t, q ≠ d → q ≠ t → r ≠ d → r ≠ t → d ≠ t →
+      g.get d = some (.loc t) → g.get t = some .unit → G g →
+      hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
+        (pt (.loc d) (.loc t)) g) :
+    Triple P (lib ι) (Upper (Atom (releasable (.loc q) (.loc r)))) := by
+  apply src.recover_upper ι _ test
+  intro u p h v
+  obtain ⟨xs,qx,rx,ports,dx,input⟩ := upper_atom.mp (room p) v
+  obtain ⟨f,adm,cut,s,fix,place,t,tx,dt,emp,keep⟩ := place_status old dx input
+  refine ⟨f,adm,cut,s,funext (fun i => fix _ (ports i)),place,?_⟩
+  intro g proof
   have ne {x} (m : x ∈ xs) : x ≠ d ∧ x ≠ t :=
-    ⟨fun e => dx (e ▸ m),fun e => a.2 (e ▸ m)⟩
+    ⟨fun e => dx (e ▸ m),fun e => tx (e ▸ m)⟩
   apply recover (fix _ qx) (fix _ rx) emp
   exact detect _ _ (ne qx).1 (ne qx).2 (ne rx).1 (ne rx).2 dt
-    (keep g _ _ ptr) (keep g _ _ slotVal) proof
+    (keep g).1 (keep g).2 proof
 
 /-- Observing only cleanup is sufficient to recover the standalone
 contract. Different inputs may require different placements. -/

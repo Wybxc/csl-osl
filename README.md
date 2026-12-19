@@ -741,6 +741,41 @@ and uses the triple once on the entire group. Without the standalone
 premise, [immediate reuse](CSL/CommandOpeningReuse.lean) can invalidate
 this replacement even when the root has the same value at both queries.
 
+### Can the caller tell which decision was made?
+
+The previous log records a retry. It can conceal a business error.
+[Full outcome equality](CSL/CommandLogObservation.lean) holds at each
+original input and policy for any two constructed reviewers satisfying
+the per-input release contract. In particular the matching reviewer
+and one that releases **every** claim and always refuses give exactly
+the same final log. Per-input progress is used in this comparison.
+
+The [decision log](CSL/CommandDecisionLog.lean) changes only the final
+write in each arm. The branch reads a real Boolean from the heap.
+
+```text
+*d := alloc(unit)
+review
+if *q then (run log; free(*d); *d := true)
+      else (run log; free(*d); *d := false)
+```
+
+The two branches run the same logging code. They allocate on the
+original heaps. One can read the decision in d and the retry result
+in q. Resetting d to unit afterwards recovers the original complete
+outcome under the review contract, including for silent inputs.
+
+Require both decision groups to occur, each with its own conditional
+retry guarantee. Under the same private-root and port conditions as the
+size test, [this is equivalent](CSL/CommandDecisionTest.lean) to
+requiring both well-formed decisions from the standalone reviewer.
+[Reflection of both contributions](CSL/CommandBefore.lean) accounts
+for every actual output in both directions. The [claim example](CSL/CommandDecisionCases.lean)
+distinguishes matching from blanket rejection. The waiting example
+checks both a direct reviewer and one that allocates a temporary.
+Neither has to answer the pending ticket. Presence of both decisions
+does not specify which ticket should be approved.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

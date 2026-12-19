@@ -117,6 +117,10 @@ import CSL.CommandOpening
 import CSL.CommandOpeningReuse
 import CSL.CommandManagedTest
 import CSL.CommandManagedCases
+import CSL.CommandLogObservation
+import CSL.CommandDecisionLog
+import CSL.CommandDecisionTest
+import CSL.CommandDecisionCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

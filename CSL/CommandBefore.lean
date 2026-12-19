@@ -1,4 +1,5 @@
 import CSL.CommandRules
+import CSL.CommandRequirement
 import CSL.CommandFrame
 import CSL.CommandRenaming
 
@@ -29,16 +30,20 @@ theorem before_upper (whole : Triple P (c ;; k) Q)
     exact infer s m b y (step_safe out v) fun z w => (exit_iff out z).mpr ⟨b,y,v,w⟩
 
 
-/-- Every member can use its own placement beside an admissible
-caller heap. The installed contract is still applied only once.
-The reflected upper bound is checked separately on each exit. -/
-theorem Source.recover_upper {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
-    {G W : HProp Loc} (src : Source lib) (ι : Fin n → Loc)
+/-- Relate the two complete output groups without fixing one
+placement for the entire input. The two coverage obligations are
+used for upper bounds and for genuine witnesses respectively. -/
+private theorem recover_group {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
+    {W : HProp Loc} (src : Source lib) (ι : Fin n → Loc)
+    (E : Heap Loc → Heap Loc → Prop)
     (place : ∀ r, P r → ∀ h, r.has h →
       ∃ f, W f ∧ h.disj f ∧ ∃ s : Embedding Loc, s.loc ∘ ι = ι ∧
-        s.heap h = h.join f ∧ ∀ g, G (s.heap g) → F g)
-    (installed : Triple (Resource W P) (lib ι) (Upper (Atom G))) :
-    Triple P (lib ι) (Upper (Atom F)) := by
+        s.heap h = h.join f ∧ ∀ g, E g (s.heap g))
+    (installed : Triple (Resource W P) (lib ι) Q)
+    (back : ∀ u v : Group (Heap Loc), Q v →
+      (∀ g, u.has g → ∃ y, v.has y ∧ E g y) →
+      (∀ y, v.has y → ∃ g, u.has g ∧ E g y) → R u) :
+    Triple P (lib ι) R := by
   rintro X ⟨r,m,p⟩
   let J := {h // r.has h}
   obtain ⟨f,frm⟩ := Classical.axiomOfChoice fun j : J => place r p j.val j.property
@@ -78,14 +83,62 @@ theorem Source.recover_upper {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
     obtain ⟨(_|g),w,d⟩ := (same j a _).mp run
     · cases d
     exact ⟨g,a,j.val,e,w⟩
-  refine ⟨⟨localOut,progress⟩,sees_extend m ?_ (fun _ => Iff.rfl),upper_atom.mpr ?_⟩
+  refine ⟨⟨localOut,progress⟩,sees_extend m ?_ (fun _ => Iff.rfl),back _ v bound ?_ ?_⟩
   · intro a x e bad
     let j : J := ⟨x,seen m e⟩
     exact step_safe out (move j e) ((same j a none).mpr ⟨none,bad,rfl⟩)
   · rintro g ⟨a,x,e,w⟩
     let j : J := ⟨x,seen m e⟩
-    exact (addr j).2.2 g (upper_atom.mp bound ((exit_iff out _).mpr
-      ⟨_,_,move j e,(same j a _).mpr ⟨_,w,rfl⟩⟩))
+    exact ⟨_,(exit_iff out _).mpr ⟨_,_,move j e,(same j a _).mpr ⟨_,w,rfl⟩⟩,
+      (addr j).2.2 g⟩
+  · intro y i
+    obtain ⟨_,_,⟨j,a,e,rfl,id⟩,run⟩ := (exit_iff out y).mp i
+    cases Option.some.inj id
+    obtain ⟨(_|g),w,d⟩ := (same j a _).mp run
+    · cases d
+    cases Option.some.inj d
+    exact ⟨g,⟨a,j.val,e,w⟩,(addr j).2.2 g⟩
+
+/-- Every member can use its own placement beside an admissible
+caller heap. The installed contract is still applied only once.
+The reflected upper bound is checked separately on each exit. -/
+theorem Source.recover_upper {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
+    {G W : HProp Loc} (src : Source lib) (ι : Fin n → Loc)
+    (place : ∀ r, P r → ∀ h, r.has h →
+      ∃ f, W f ∧ h.disj f ∧ ∃ s : Embedding Loc, s.loc ∘ ι = ι ∧
+        s.heap h = h.join f ∧ ∀ g, G (s.heap g) → F g)
+    (installed : Triple (Resource W P) (lib ι) (Upper (Atom G))) :
+    Triple P (lib ι) (Upper (Atom F)) := by
+  apply recover_group src ι (fun g y => G y → F g) place installed
+  intro u v q forward _
+  apply upper_atom.mpr
+  intro g i
+  obtain ⟨_,j,ok⟩ := forward g i
+  exact ok (upper_atom.mp q j)
+
+/-- A readable classification can reflect both required contributions
+without imposing a common support on all input heaps. -/
+theorem Source.recover_plus {n : Nat} {lib : (Fin n → Loc) → Cmd Loc}
+    {A B G W : HProp Loc} (src : Source lib) (ι : Fin n → Loc)
+    (place : ∀ r, P r → ∀ h, r.has h →
+      ∃ f, W f ∧ h.disj f ∧ ∃ s : Embedding Loc, s.loc ∘ ι = ι ∧
+        s.heap h = h.join f ∧ ∀ g, (A (s.heap g) → F g) ∧ (B (s.heap g) → G g))
+    (installed : Triple (Resource W P) (lib ι) (Plus (Upper (Atom A)) (Upper (Atom B)))) :
+    Triple P (lib ι) (Plus (Upper (Atom F)) (Upper (Atom G))) := by
+  apply recover_group src ι (fun g y => (A y → F g) ∧ (B y → G g)) place installed
+  intro u v p forward back
+  obtain ⟨bound,l,r⟩ := plus_upper_iff.mp p
+  apply plus_upper_iff.mpr
+  refine ⟨upper_atom.mpr ?_,lower_upper_atom.mpr ?_,lower_upper_atom.mpr ?_⟩
+  · intro g i
+    obtain ⟨_,j,a,b⟩ := forward g i
+    exact (upper_atom.mp bound j).imp a b
+  · obtain ⟨y,j,w⟩ := lower_upper_atom.mp l
+    obtain ⟨_,i,a,_⟩ := back y j
+    exact ⟨_,i,a w⟩
+  · obtain ⟨y,j,w⟩ := lower_upper_atom.mp r
+    obtain ⟨_,i,_,b⟩ := back y j
+    exact ⟨_,i,b w⟩
 
 end
 end CSL.Cmd

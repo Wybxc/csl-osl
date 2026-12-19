@@ -28,6 +28,53 @@ theorem claim_client_source :
       matchLedger x y ;; logTo x y (load (val (.loc (ι 2))))) :=
   routed_log_source matchLedger_source (fun i => if i = 0 then 0 else 1)
 
+def rejectClaim (x : Value Loc) : Cmd Loc :=
+  [cmd| free(*x) ;; *x := #false]
+
+theorem rejectClaim_source :
+    Source (fun ι : Fin 1 → Loc => rejectClaim (.loc (ι 0))) :=
+  .seq (.free (.load (.port 0))) (.store (.port 0) (.lit (.bool false)))
+
+/-- A reviewer may release every ticket, even a valid one. -/
+theorem reject_at (q b : Loc) :
+    let x := Value.loc q
+    Triple (Upper (Atom (hsep (pt x (.loc b)) (pt (.loc b) .unit)))) (rejectClaim x)
+      (Upper (Atom (pt x (.bool false)))) := by
+  intro x
+  have release := free_at (.loc b) .unit (pt x (.loc b)) (d := load (val x))
+    (by intro _ m; rw [hsep_comm] at m; exact load_cell m)
+  rw [hsep_comm] at release
+  have finish := assign_upper x (.loc b) (.bool false) emp (d := val x)
+    (e := val (.bool false)) (fun _ _ => ⟨rfl,rfl⟩)
+  rw [hsep_emp,hsep_emp] at finish
+  exact release.bind finish
+
+theorem match_registered (q r : Loc) :
+    let x := Value.loc q
+    let y := Value.loc r
+    Triple (Upper (Atom (hsep (pt x y) (pt y .unit)))) (matchLedger x y)
+      (Upper (Atom (hsep (pt x (.bool true)) (pt y .unit)))) := by
+  intro x y
+  apply branch_yes
+  · intro s p
+    exact upper_atom.mpr fun h i => by simp [equal,load_cell (upper_atom.mp p i),x,val]
+  · exact assign_upper x y (.bool true) (pt y .unit)
+      (d := val x) (e := val (.bool true)) (fun _ _ => ⟨rfl,rfl⟩)
+
+theorem match_other (q : Loc) (ne : b ≠ r) :
+    let x := Value.loc q
+    let y := Value.loc r
+    Triple (Upper (Atom (hsep (pt x (.loc b)) (pt (.loc b) .unit)))) (matchLedger x y)
+      (Upper (Atom (pt x (.bool false)))) := by
+  intro x y
+  apply branch_no _ (reject_at q b)
+  intro s p
+  apply upper_atom.mpr
+  intro h i
+  have read : [operand| *x] h = some (.loc b) := load_cell (upper_atom.mp p i)
+  change [operand| *x == y] h = _
+  simp [equal,read,val,y,ne]
+
 /-- Verification uses the existing branch, assignment, and disposal
 rules. There is no load of the claim's payload. -/
 theorem match_ledger (q r d : Loc) :
@@ -44,27 +91,10 @@ theorem match_ledger (q r d : Loc) :
   apply Triple.strengthen _ strip
   by_cases eq : b = r
   · subst b
-    apply branch_yes
-    · intro s p
-      exact upper_atom.mpr fun h i => by simp [equal,load_cell (upper_atom.mp p i),x,val]
-    · apply (assign_upper x y (.bool true) (pt y .unit)
-        (d := val x) (e := val (.bool true)) (fun _ _ => ⟨rfl,rfl⟩)).weaken
-      exact fun _ m => upper_atom.mpr fun _ i => .inr ⟨.unit,upper_atom.mp m i⟩
-  · apply branch_no
-    · intro s p
-      apply upper_atom.mpr
-      intro h i
-      have read : [operand| *x] h = some (.loc b) := load_cell (upper_atom.mp p i)
-      change [operand| *x == y] h = _
-      simp [equal,read,val,y,eq]
-    · have release := free_at (.loc b) .unit (pt x (.loc b)) (d := load (val x))
-        (by intro _ m; rw [hsep_comm] at m; exact load_cell m)
-      rw [hsep_comm] at release
-      have finish := assign_upper x (.loc b) (.bool false) emp (d := val x)
-        (e := val (.bool false)) (fun _ _ => ⟨rfl,rfl⟩)
-      rw [hsep_emp,hsep_emp] at finish
-      apply (release.bind finish).weaken
-      exact fun _ m => upper_atom.mpr fun _ i => .inl (upper_atom.mp m i)
+    exact (match_registered q r).weaken
+      (fun _ m => upper_atom.mpr fun _ i => .inr ⟨.unit,upper_atom.mp m i⟩)
+  · exact (match_other q eq).weaken
+      (fun _ m => upper_atom.mpr fun _ i => .inl (upper_atom.mp m i))
 
 theorem claim_room (qd : q ≠ d) (rd : r ≠ d) :
     Atom (claims q d) ⊢ᶜ Upper (Atom (fun h =>

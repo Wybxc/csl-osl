@@ -51,6 +51,47 @@ private theorem stamp_discard {F : HProp Loc} {h : Heap Loc} {w : Value Loc}
     exact seq_single _ drop z
   exact propext ((erase w).trans (erase (.int 0)).symm)
 
+private theorem separate_slot {h : Heap Loc}
+    (m : hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit) h) : q ≠ t := by
+  obtain ⟨g,f,cut,_,e,u⟩ := m
+  have left : ∃ w, g.get q = some w := by
+    rcases e with no|⟨w,yes⟩
+    · exact ⟨_,load_one no⟩
+    · exact ⟨_,load_cell yes⟩
+  obtain ⟨w,j⟩ := left
+  have right : f.get t = some .unit := load_one u
+  rintro rfl
+  simpa [right,j] using cut q
+
+/-- A fixed allocator gives exactly the same full log for every
+well-formed decision. Both offers are made on the very same heap. -/
+theorem log_decision_eval {h : Heap Loc}
+    (entry : hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit) h)
+    (a : Allocator Loc) (o) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let z := Value.loc t
+    let T := Heap.cell t (.unit : Value Loc)
+    let base := (Heap.cell q .unit).join T
+    ((stamp x y ;; publish x z) ;; logRetry x y z) h a o ↔
+      ∃ b, a.offers base b ∧ ∃ j, a.offers base j ∧
+        o = some ((Heap.cell q (if b = r then .bool (decide (j = r)) else .unit)).join T) := by
+  intro x y z T base
+  have ok : ∃ v g, hsep (decision x y 0 v) (pt z .unit) g ∧
+      stamp x y h = stamp x y g := by
+    obtain ⟨g,f,d,rfl,m1,u⟩ := entry
+    rcases m1 with no|⟨w,yes⟩
+    · exact ⟨false,_,⟨g,f,d,rfl,by simpa [x,decision,hsep_emp] using no,u⟩,rfl⟩
+    · exact ⟨true,stamp_discard (q := q) (r := r) (w := w) ⟨g,f,d,rfl,yes,u⟩⟩
+  obtain ⟨v,g,d,e⟩ := ok
+  have qt := separate_slot entry
+  let code := (stamp x y ;; publish x z) ;; logRetry x y z
+  suffices same : code h = code g by
+    change code h a o ↔ _
+    rw [same]
+    exact log_retry_eval qt d a o
+  exact congrArg (fun m => extend (logRetry x y z) (extend (publish x z) m)) e
+
 /-- Only the decision format is needed for this suffix. One active
 slot can have all approvals, another all rejections. Separation from
 the slot is already part of its precondition. -/
@@ -64,31 +105,17 @@ theorem log_decisions (q r t : Loc) :
   intro x y z
   rw [resource_upper_atom]
   rintro X ⟨s,obs,m⟩
-  have ok {h} (i : s.has h) : ∃ v g, hsep (decision x y 0 v) (pt z .unit) g ∧
-      stamp x y h = stamp x y g := by
-    obtain ⟨g,f,d,rfl,m1,u⟩ := upper_atom.mp m i
-    rcases m1 with no|⟨w,yes⟩
-    · exact ⟨false,_,⟨g,f,d,rfl,by simpa [decision,hsep_emp] using no,u⟩,rfl⟩
-    · exact ⟨true,stamp_discard (q := q) (r := r) (w := w) ⟨g,f,d,rfl,yes,u⟩⟩
-  have qt : q ≠ t := by
-    obtain ⟨h,i⟩ := s.live
-    obtain ⟨v,_,⟨g,f,d,_,b,u⟩,_⟩ := ok i
-    have a : g.get q = some (.bool v) := load_cell b
-    have l : f.get t = some .unit := load_one u
-    rintro rfl
-    rcases d q with j|j
-    · rw [a] at j; contradiction
-    · rw [l] at j; contradiction
   let code := (stamp x y ;; publish x z) ;; logRetry x y z
   let T := Heap.cell t (.unit : Value Loc)
   let base := (Heap.cell q .unit).join T
   have run_iff {h} (i : s.has h) (a : Allocator Loc) (o) :
       code h a o ↔ ∃ b, a.offers base b ∧ ∃ j, a.offers base j ∧
         o = some ((Heap.cell q (if b = r then .bool (decide (j = r)) else .unit)).join T) := by
-    obtain ⟨v,g,d,e⟩ := ok i
-    suffices same : code h = code g by rw [same]; exact log_retry_eval qt d a o
-    exact congrArg (fun m => extend (logRetry x y z) (extend (publish x z) m)) e
+    exact log_decision_eval (q := q) (r := r) (t := t) (upper_atom.mp m i) a o
   let result := fun g => ∃ a h, X a (some h) ∧ code h a (some g)
+  have qt : q ≠ t := by
+    obtain ⟨h,i⟩ := s.live
+    exact separate_slot (r := r) (upper_atom.mp m i)
   have witness (w : Value Loc) : hsep (pt x w) (pt z .unit) ((Heap.cell q w).join T) :=
     ⟨_,_,cell_disjoint qt _ _,rfl,by simp [x],by simp [z]⟩
   have live : ∃ g, result g := by

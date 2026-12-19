@@ -10,7 +10,7 @@ open Classical
 variable {Loc : Type} [InfiniteLoc Loc] {n : Nat} {q r d : Loc}
   {P : HCtx Loc} {lib : (Fin n → Loc) → Cmd Loc}
 
-private theorem private_root {ι : Fin n → Loc} {h : Heap Loc} {xs : List Loc}
+theorem root_unreachable {ι : Fin n → Loc} {h : Heap Loc} {xs : List Loc}
     (ports : ∀ i, ι i ∈ xs) (dx : d ∉ xs) (bound : within xs h) :
     ¬ Reachable ι h d := by
   intro path
@@ -47,7 +47,7 @@ theorem managed_required (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     apply upper_atom.mpr
     intro h i
     obtain ⟨_,_,_,ports,dx,bound⟩ := upper_atom.mp (room p) i
-    exact private_root ports dx bound
+    exact root_unreachable ports dx bound
   apply recover_decisions old src ι room (src.test_supplied ι hidden first)
   rintro g t qd qt rd rt dt ptr val ⟨a,safe,finish⟩
   exact closed_log_needs qr qd qt rd rt dt ptr val a safe finish
