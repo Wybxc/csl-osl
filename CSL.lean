@@ -27,3 +27,4 @@ import CSL.BatchCases
 import CSL.AcceptanceCases
 import CSL.Matching
 import CSL.Coin
+import CSL.UniformLabel

@@ -1,4 +1,4 @@
-import CSL.Total
+import CSL.Targets
 
 /-! The first call chooses any label i, leaving a separate input b
 unchanged. Its exact reachable tables have the same group of b's in
@@ -45,42 +45,17 @@ theorem match_cases_iff (A : Type) :
       ∀ a (t : I → Group Bool), (∀ i, D a i (t i)) → (Group.merge t).has true) ↔
     ∃ pick : I → A, ∀ i j, pick i = pick j → i = j := by
   classical
+  have m := unique_labels_iff (I := I) A check (fun _ : Unit => true) (fun b _ => b)
+    (fun k => ⟨k (),funext fun _ => rfl⟩)
+    (by intro i b _; simp [check,Group.one,eq_comm])
+  simp only [forall_const] at m
+  rw [m]
   constructor
-  · rintro ⟨M,D,head,body,hide⟩
-    obtain ⟨pick,h⟩ := Classical.axiomOfChoice fun i => head (.one i)
-    refine ⟨pick,?_⟩
-    intro i j e
-    apply Classical.byContradiction; intro ne
-    let b (k : I) := if k = i then j else i
-    have ok (k : I) : M (pick i) k (.one (b k)) := by
-      by_cases d : k = i
-      · rw [e,show b k = j from ite_eq_left d]
-        exact h j k
-      · rw [show b k = i from ite_eq_right d]
-        exact h i k
-    obtain ⟨k,u⟩ := hide (pick i) _ (fun k => body _ _ _ (ok k))
-    simp only [run_one] at u
-    have diff : k ≠ b k := by
-      by_cases d : k = i
-      · subst k; simpa [b] using ne
-      · simp [b,d]
-    simp [check,Group.one,diff] at u
+  · rintro ⟨encode,inj⟩
+    exact ⟨fun i => encode (fun _ => i),fun i j e => congrFun
+      (inj (fun _ => i) (fun _ => j) e) ()⟩
   · rintro ⟨pick,inj⟩
-    refine ⟨fun a _ s => ∃ i, pick i = a ∧ s.has i,
-      fun a i t => (∃ j, pick j = a) ∧ (pick i = a → t.has true),?_,?_,?_⟩
-    · intro s
-      obtain ⟨i,h⟩ := s.live
-      exact ⟨pick i,fun _ => ⟨i,rfl,h⟩⟩
-    · rintro a i u ⟨j,e,m⟩
-      refine ⟨⟨j,e⟩,?_⟩
-      intro h
-      have eq := inj i j (h.trans e.symm)
-      subst j
-      exact ⟨i,m,by simp [check,Group.one]⟩
-    · intro a t h
-      obtain ⟨k⟩ := ‹Nonempty I›
-      obtain ⟨i,m⟩ := (h k).1
-      exact ⟨i,(h i).2 m⟩
+    exact ⟨fun k => pick (k ()),fun _ _ e => funext fun ⟨⟩ => inj _ _ e⟩
 
 /-- The same intermediate data require no correlation if the client
 returns the label and promises that every label is reachable. -/
@@ -94,6 +69,40 @@ theorem keep_label :
     obtain ⟨b,h⟩ := u.live
     exact ⟨b,h,rfl⟩
   · exact fun _ h j => ⟨j,h j⟩
+
+
+/-- Choose which of two bits to test, and report the position as well
+as agreement with the label. The required outputs are (0,true) and
+(1,true). The label and position are separate nondeterministic choices. -/
+def probe (i : Bool) (b : Bool → Bool) : Group (Bool × Bool) :=
+  (Group.one (false,b false == i)).union (.one (true,b true == i))
+
+private theorem probe_hit (i : Bool) (b : Bool → Bool) (d : Bool) :
+    (probe i b).has (d,true) ↔ b d = i := by
+  cases d <;> simp [probe,Group.one,Group.union]
+
+/-- All four assignments are needed at a single cut, and suffice. -/
+theorem probe_cases_iff (A : Type) :
+    (∃ (M : A → Bool → Group (Bool → Bool) → Prop)
+       (U : A → Bool → Group (Bool × Bool) → Prop),
+      (∀ s, ∃ a, ∀ i, M a i s) ∧
+      (∀ a i s, M a i s → U a i (run (probe i) s)) ∧
+      ∀ a t, (∀ i, U a i (t i)) → ∀ d, (Group.merge t).has (d,true)) ↔
+    ∃ encode : (Bool → Bool) → A, ∀ k l, encode k = encode l → k = l :=
+  unique_labels_iff A probe (fun d => (d,true)) id (fun k => ⟨k,rfl⟩) probe_hit
+
+/-- Each of the two proofs needs only the value of its own bit.
+Conjunction outside the two cuts does not force a joint case split. -/
+theorem probe_separate (d : Bool) :
+    ∃ (M : Bool → Bool → Group (Bool → Bool) → Prop)
+      (U : Bool → Bool → Group (Bool × Bool) → Prop),
+      (∀ s, ∃ a, ∀ i, M a i s) ∧
+      (∀ a i s, M a i s → U a i (run (probe i) s)) ∧
+      ∀ a t, (∀ i, U a i (t i)) → (Group.merge t).has (d,true) := by
+  have one := label_targets_iff Bool probe (fun _ : Unit => fun y => y = (d,true))
+  simp only [exists_eq_right,forall_const,probe_hit] at one
+  rw [one]
+  exact ⟨fun i _ => i,fun b => ⟨b d,fun _ => rfl⟩⟩
 
 end
 end CSL.Total

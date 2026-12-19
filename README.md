@@ -190,6 +190,14 @@ a cover by cases, each subject to the same test.
   on parameter values at this cut, not on formula length or proofs that
   frame the whole expression.
 
+For [several required hits](CSL/Targets.lean), each case must assign
+each target a label that works for every table in the case. Two
+separate proofs can choose cases independently before conjoining the
+postconditions. [At the public tail](CSL/UniformLabel.lean), the upper
+bound and the fixed-label calls can be checked with ordinary triples.
+This test assumes fixed support and leaves unrelated labels free to
+be silent.
+
 [The fixed-argument rules](CSL/Bind.lean) first select a whole intermediate
 group and then its nonempty heap fibers. Fixed calls have heap-only
 preconditions. Combining their ordinary triples costs exactly one extra

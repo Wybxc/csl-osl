@@ -520,3 +520,11 @@ run_cmd do
 #print axioms CSL.HeapLang.BindCases.paired_single_iff
 #print axioms CSL.HeapLang.BindCases.paired_bit
 #print axioms CSL.HeapLang.BindCases.paired_by_fixed
+
+#print axioms CSL.Total.targets_iff
+#print axioms CSL.Total.label_targets_iff
+#print axioms CSL.Total.unique_labels_iff
+#print axioms CSL.Total.probe_cases_iff
+#print axioms CSL.Total.probe_separate
+#print axioms CSL.forces_recombine_iff
+#print axioms CSL.recombined_targets_iff
