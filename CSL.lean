@@ -28,6 +28,12 @@ import CSL.CommandPortContracts
 import CSL.CommandReplacement
 import CSL.CommandSettlementReplace
 import CSL.CommandSettlementObservation
+import CSL.CommandIndirect
+import CSL.CommandIndirectCases
+import CSL.CommandDispatch
+import CSL.CommandForward
+import CSL.CommandLedger
+import CSL.CommandTwoLedgers
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

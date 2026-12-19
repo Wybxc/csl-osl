@@ -128,20 +128,13 @@ theorem mixed_batch {I : Type} [Nonempty I]
     Triple (Sep (records balance) R) (settle p q r c)
       (Sep (records (fun i => balance i + amount i)) R) := by
   intro records
-  refine frame_mixed p a q r service hc ?_ ?_ R
-  · rintro _ ⟨groups,rfl,entries⟩
-    apply upper_atom.mpr
-    rintro h ⟨i,m⟩
-    obtain ⟨_,_,state,_,_,split⟩ := entries i
-    obtain ⟨x,f,d,rfl,own,_⟩ := (split h).mp m
-    exact ⟨_,_,_,x,f,d,rfl,(state x).mp own,trivial⟩
-  · unfold records
-    apply Triple.sumOf
-    intro i
-    have one := per_request p a q r (amount i) (balance i) (approved i)
-      (service _) hc
-    apply independent _ (settle_program p q r hc) (tight_atom _)
-    exact one.strengthen (fun s m => ⟨s,Group.incl_refl s,m⟩)
+  exact batch_frame
+    (A := fun i => hsep (request p a (amount i)) (decision q r (balance i) (approved i)))
+    (B := fun i => hsep (request p a (amount i))
+      (decision q r (balance i + amount i) (approved i)))
+    (settle_program p q r hc)
+    (fun i => per_request p a q r (amount i) (balance i) (approved i) (service _) hc)
+    privateData R
 
 end
 end CSL.Cmd.Settlement

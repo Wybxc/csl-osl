@@ -67,5 +67,27 @@ theorem independent_local {A : I → HProp Loc} {D : I → HCtx Loc}
   exact exists_congr fun g =>
     and_congr ((left.mem g).trans (right.mem g).symm) Iff.rfl
 
+
+/-- Each case has a definite local outcome set and may carry a
+different group of private records. An additional independent frame
+is common to the whole collection, not chosen separately per case. -/
+theorem batch_frame [Nonempty I] {A B : I → HProp Loc}
+    (prog : Program c) (localSpec : ∀ i, Triple (Upper (Atom (A i))) c (Atom (B i)))
+    (records : I → HCtx Loc) (R : HCtx Loc) :
+    Triple (Sep (SumOf fun i => Sep (Atom (A i)) (records i)) R) c
+      (Sep (SumOf fun i => Sep (Atom (B i)) (records i)) R) := by
+  apply independent_local (A := A) (D := fun i => Atom (B i)) _
+    prog localSpec (fun _ => tight_atom _) _ R
+  · apply Triple.sumOf
+    intro i
+    exact independent ((localSpec i).strengthen (fun u m => ⟨u,Group.incl_refl u,m⟩))
+      prog (tight_atom _) _
+  · rintro _ ⟨groups,rfl,entries⟩
+    apply upper_atom.mpr
+    rintro h ⟨i,m⟩
+    obtain ⟨_,_,state,_,_,split⟩ := entries i
+    obtain ⟨x,f,d,rfl,own,_⟩ := (split h).mp m
+    exact ⟨i,x,f,d,rfl,(state x).mp own,trivial⟩
+
 end
 end CSL.Cmd

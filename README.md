@@ -247,6 +247,46 @@ an owned footprint in each heap. A common exact local answer supports
 replacement. An antichain of local answers suffices for product framing
 of a single implementation.
 
+### Passing an account address and choosing a provider
+
+The [two-ledger client](CSL/CommandTwoLedgers.lean) installs a provider
+bit in `s` and an account address in `d` together. Both ledger cells
+exist. The request in `a` is approved (`*q` is true). The common
+[terminal](CSL/CommandLedger.lean) has five static entries and reads
+the account through `d`.
+
+```text
+choose({ *d := x; *s := true }, { *d := y; *s := false })
+if *s then *p := alloc(*a)
+      else { *p := *a; *p := alloc(*p) }
+if *q then **d := **d + **p else skip
+free(*p)
+*p := unit
+```
+
+The exact two contributions preserve the chosen pairing and the
+other account's balance. Both occur from the same input. An arbitrary
+independent frame survives. The proof includes an input witness for
+seven distinct entries. A separate [dispatch proof](CSL/CommandDispatch.lean)
+posts a payment, flips a switch and cancels through the other provider.
+After restoring the amount the whole sequence agrees with just the
+switch update before any suffix.
+
+[Forwarding](CSL/CommandForward.lean) needs no descriptor or ledger on
+a decline. On approval with only the four other cells, a descriptor
+entry different from the handle gives a fault even if the library puts
+a temporary integer there. Aliasing the descriptor with the handle has
+a different failure mode. The update succeeds on the scratch cell
+and is erased by cleanup.
+
+[Indirect linking](CSL/CommandIndirect.lean) works for any source
+library when the caller's separate heap supplies all argument reads.
+It constructs a single ordinary command for all such inputs and proves
+agreement at each fixed policy, assuming local safety. This existence
+proof includes loops and arbitrary nonempty choices. It adds neither
+runtime code values nor a saved argument table. [Two writes](CSL/CommandIndirectCases.lean)
+show why a correct first read alone cannot justify repeated reads.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
