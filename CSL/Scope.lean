@@ -206,7 +206,7 @@ theorem clear_branch (p : Value Loc) :
   intro entry exit
   let test (x : Var) : Expr Loc := [heap| let: b := !x in x <- #false ;; b]
   let pick (b : Var) : Expr Loc := [heap| if: b then #1 else #0]
-  let mid := fun b => Atom fun v h => v = .bool b ∧ pt p (.bool false) h
+  let mid (b : Bool) : Ctx Loc := Atom fun v h => v = .bool b ∧ pt p (.bool false) h
   have split :
       (fromInput fun x => [heap| if: {test x} then #1 else #0]) =
         fromInput test ;; fromInput pick := by

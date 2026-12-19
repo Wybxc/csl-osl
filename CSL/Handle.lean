@@ -94,7 +94,7 @@ theorem issue_iff (t : Prog k) (new : A .unit)
   refine ⟨?_,fun u => (issue_contract A).bind u⟩
   intro spec
   have pre {v} (m : A v) :
-      Upper (Atom fun v h => A v ∧ emp h) (Group.one (v,Heap.emp)) :=
+      Upper (Atom (Loc := Loc) fun v h => A v ∧ emp h) (Group.one (v,Heap.emp)) :=
     upper_atom.mpr (by rintro _ rfl; exact ⟨m,rfl⟩)
   have bare (p : Loc) (ok : A (.loc p)) (a) : ¬ k (.loc p,Heap.emp) a none := by
     obtain ⟨_,g,_⟩ := spec.test a _ (pre ok)
@@ -136,7 +136,7 @@ theorem issue_any (t : Prog k) :
 claim is made about the placement of its rows in policy components. -/
 theorem issue_reach (new : A .unit) :
     Reach (Upper (Atom fun v h => A v ∧ emp h)) (fromInput issue) = Upper (Atom (handle A)) := by
-  let P := Upper (Atom fun v h => A v ∧ emp h)
+  let P : Ctx Loc := Upper (Atom fun v h => A v ∧ emp h)
   let f := fromInput (issue (Loc := Loc))
   have eq : (f ;; CSL.ret id) = f := by
     funext x; change (f x >>= pure) = f x; exact bind_pure _

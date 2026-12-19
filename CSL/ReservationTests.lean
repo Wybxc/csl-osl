@@ -250,7 +250,7 @@ theorem necessary_clients (p : Loc) (U : Nat → Prop) :
     let R := Lower (Upper (Atom (Loc := Loc) (fun v _ => v = .bool true)))
     ∃ f g k : Var → Expr Loc, Triple P (fromInput f) (fun _ => True) ∧
       (∀ Q, Triple P (fromInput f) Q ↔ Triple P (fromInput g) Q) ∧
-      (∀ c Q, Triple P (fromInput g ;; c) Q → Triple P (fromInput f ;; c) Q) ∧
+      (∀ (c : Comp Loc) Q, Triple P (fromInput g ;; c) Q → Triple P (fromInput f ;; c) Q) ∧
       Triple P (fromInput f ;; fromInput k) R ∧
       Triple P (fromInput g ;; fromInput k) (fun _ => True) ∧
       ¬ Triple P (fromInput g ;; fromInput k) R ∧

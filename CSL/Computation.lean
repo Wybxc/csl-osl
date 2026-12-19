@@ -42,9 +42,13 @@ instance : LawfulMonad Outcome := by
       · exact .inr ⟨y, .inr ⟨x, hx, hk⟩, hl⟩
 end Outcome
 
-abbrev Row (Loc : Type) [InfiniteLoc Loc] := Value Loc × Heap Loc
-abbrev Collect (Loc : Type) [InfiniteLoc Loc] := ReaderT (Allocator Loc) Outcome (Row Loc)
-abbrev Comp (Loc : Type) [InfiniteLoc Loc] := Row Loc → Collect Loc
+/-- The default interface is one runtime value. Other endpoint types
+index immutable lexical products in proofs. Heap cells always hold Value. -/
+abbrev Row (Loc : Type) [InfiniteLoc Loc] (A : Type := Value Loc) := A × Heap Loc
+abbrev Collect (Loc : Type) [InfiniteLoc Loc] (R : Type := Row Loc) :=
+  ReaderT (Allocator Loc) Outcome R
+abbrev Comp (Loc : Type) [InfiniteLoc Loc] (A : Type := Value Loc) (B : Type := A) :=
+  Row Loc A → Collect Loc (Row Loc B)
 variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
 
 /-- Inclusion of complete outcomes, including faults, at fixed inputs
@@ -53,18 +57,23 @@ def Below (c k : Comp Loc) := ∀ x a z, c x a z → k x a z
 
 theorem Below.refl (c : Comp Loc) : Below c c := fun _ _ _ => id
 
-def observe (X : Collect Loc) : Outcome (Row Loc) := fun z => ∃ a, X a z
+section
+variable {A B C D : Type}
 
-def extend (c : Comp Loc) (X : Collect Loc) : Collect Loc := X >>= c
-def seq (c k : Comp Loc) : Comp Loc := fun x => extend k (c x)
+def observe (X : Collect Loc (Row Loc A)) : Outcome (Row Loc A) := fun z => ∃ a, X a z
+
+def extend (c : Comp Loc A B) (X : Collect Loc (Row Loc A)) : Collect Loc (Row Loc B) := X >>= c
+def seq (c : Comp Loc A B) (k : Comp Loc B C) : Comp Loc A C := fun x => extend k (c x)
 infixl:55 " ;; " => CSL.seq
 
-theorem extend_apply (c : Comp Loc) (X : Collect Loc) (a : Allocator Loc) :
+theorem extend_apply (c : Comp Loc A B) (X : Collect Loc (Row Loc A)) (a : Allocator Loc) :
     extend c X a = (X a >>= fun x => c x a) := rfl
-theorem extend_seq (c k : Comp Loc) (X : Collect Loc) :
+theorem extend_seq (c : Comp Loc A B) (k : Comp Loc B C) (X : Collect Loc (Row Loc A)) :
     extend (c ;; k) X = extend k (extend c X) := (bind_assoc ..).symm
-theorem seq_assoc (c k l : Comp Loc) : (c ;; k) ;; l = c ;; (k ;; l) :=
-  funext fun x => (extend_seq k l (c x)).symm
+theorem seq_assoc (c : Comp Loc A B) (k : Comp Loc B C) (l : Comp Loc C D) :
+    (c ;; k) ;; l = c ;; (k ;; l) := funext fun x => (extend_seq k l (c x)).symm
+
+end
 
 theorem Below.seq {f g c k : Comp Loc} (h : Below f g) (l : Below c k) :
     Below (f ;; c) (g ;; k) := by
@@ -75,7 +84,7 @@ theorem Below.seq {f g c k : Comp Loc} (h : Below f g) (l : Below c k) :
   · exact .inr ⟨y,h x a _ p,l y a z q⟩
 
 def bottom : Comp Loc := fun _ _ _ => False
-def ret (e : Value Loc → Value Loc) : Comp Loc := fun x => pure (e x.1, x.2)
+def ret {A B : Type} (e : A → B) : Comp Loc A B := fun x => pure (e x.1, x.2)
 def constVal (w : Value Loc) : Comp Loc := ret fun _ => w
 def choice (c : I → Comp Loc) : Comp Loc := fun x a z => ∃ i, c i x a z
 def input (k : Value Loc → Comp Loc) : Comp Loc := fun x => k x.1 x

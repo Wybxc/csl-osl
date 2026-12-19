@@ -5,30 +5,34 @@ no assumption about expressibility, no demand for progress on each row. -/
 namespace CSL
 noncomputable section
 
-variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {X Y : Collect Loc}
-  {r s : Cap Loc} {c k : Comp Loc} {P P' Q Q' R : Ctx Loc}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
 
-abbrev Sees (X : Collect Loc) (r : Cap Loc) := Represents (observe X) r
+section
+variable {D E : Type} {X : Collect Loc (Row Loc D)}
+  {r : Cap Loc D} {s : Cap Loc E} {c : Comp Loc D E}
+  {P P' : Ctx Loc D} {Q Q' : Ctx Loc E}
 
-def Triple (P : Ctx Loc) (c : Comp Loc) (Q : Ctx Loc) :=
-  ∀ X : Collect Loc, Sat (observe X) P → Sat (observe (extend c X)) Q
+abbrev Sees (X : Collect Loc (Row Loc D)) (r : Cap Loc D) := Represents (observe X) r
 
-theorem seen (h : Sees X r) {a : Allocator Loc} {x : Row Loc}
+def Triple (P : Ctx Loc D) (c : Comp Loc D E) (Q : Ctx Loc E) :=
+  ∀ X : Collect Loc (Row Loc D), Sat (observe X) P → Sat (observe (extend c X)) Q
+
+theorem seen (h : Sees X r) {a : Allocator Loc} {x : Row Loc D}
     (hx : X a (some x)) : r.has x := (h.mem x).mp ⟨a,hx⟩
-theorem origin (h : Sees X r) {x : Row Loc} (hx : r.has x) :
+theorem origin (h : Sees X r) {x : Row Loc D} (hx : r.has x) :
     ∃ a, X a (some x) := (h.mem x).mpr hx
 
-theorem step {a : Allocator Loc} {y : Row Loc} :
+theorem step {a : Allocator Loc} {y : Row Loc E} :
     extend c X a (some y) ↔ ∃ x, X a (some x) ∧ c x a (some y) :=
   Outcome.normal (X a) (fun x => c x a) y
 
-theorem exit_iff (h : Sees (extend c X) s) (y : Row Loc) :
+theorem exit_iff (h : Sees (extend c X) s) (y : Row Loc E) :
     s.has y ↔ ∃ a x, X a (some x) ∧ c x a (some y) := by
   rw [← h.mem]
   exact exists_congr fun _ => step
 
 theorem step_safe (h : Sees (extend c X) s) {a : Allocator Loc}
-    {x : Row Loc} (hx : X a (some x)) : ¬ c x a none :=
+    {x : Row Loc D} (hx : X a (some x)) : ¬ c x a none :=
   fun e => h.safe ⟨a,(Outcome.fault (X a) (fun t => c t a)).mpr (.inr ⟨x,hx,e⟩)⟩
 
 theorem safe_extend (h : Sees X r)
@@ -46,6 +50,11 @@ theorem sees_extend (h : Sees X r)
   refine ⟨safe_extend h safe,fun y => ?_⟩
   rw [cover]
   exact exists_congr fun _ => step
+
+end
+
+section
+variable {X Y : Collect Loc} {r s : Cap Loc} {c k : Comp Loc}
 
 /-- Useful for tests and for extending a visible group without losing any
 original policy/row incidence. It is not used as a replacement for arbitrary X. -/
@@ -91,6 +100,13 @@ theorem Below.exits (le : Below c k) (sub : SubRuns X Y) (hr : Sees (extend c X)
 theorem exits_mono (sub : SubRuns X Y) (hr : Sees (extend c X) r)
     (hs : Sees (extend c Y) s) : r ≤ s := (Below.refl c).exits sub hr hs
 
+end
+
+section
+variable {D E : Type} {X : Collect Loc (Row Loc D)}
+  {r : Cap Loc D} {s : Cap Loc E} {c : Comp Loc D E}
+  {P P' : Ctx Loc D} {Q Q' : Ctx Loc E}
+
 theorem Triple.run (t : Triple P c Q) (h : Sees X r) (p : P r) :
     ∃ s, Sees (extend c X) s ∧ Q s := t X ⟨r,h,p⟩
 
@@ -105,22 +121,23 @@ theorem Triple.weaken (t : Triple P c Q) (post : Q ⊢ᶜ Q') : Triple P c Q' :=
 theorem Triple.strengthen (t : Triple P c Q) (pre : P' ⊢ᶜ P) : Triple P' c Q :=
   t.consequence pre (fun _ q => q)
 
-theorem Triple.bind (t : Triple P c Q) (u : Triple Q k R) : Triple P (c ;; k) R := by
+theorem Triple.bind {G : Type} {k : Comp Loc E G} {R : Ctx Loc G}
+    (t : Triple P c Q) (u : Triple Q k R) : Triple P (c ;; k) R := by
   intro X h
   rw [extend_seq]
   exact u _ (t X h)
 
-theorem Triple.both (t : Triple P c Q) (u : Triple P c R) : Triple P c (Both Q R) := by
+theorem Triple.both {R : Ctx Loc E} (t : Triple P c Q) (u : Triple P c R) : Triple P c (Both Q R) := by
   intro X h
   obtain ⟨s,k,q⟩ := t X h
   exact ⟨s,k,q,(sat_iff k _).mp (u X h)⟩
 
-theorem Triple.alt {A : I → Ctx Loc} (t : ∀ i, Triple (A i) c Q) :
+theorem Triple.alt {A : I → Ctx Loc D} (t : ∀ i, Triple (A i) c Q) :
     Triple (Alt A) c Q := by
   rintro X ⟨r,h,i,p⟩
   exact (t i).run h p
 
-theorem Triple.allOf [Nonempty I] {B : I → Ctx Loc} (t : ∀ i, Triple P c (B i)) :
+theorem Triple.allOf [Nonempty I] {B : I → Ctx Loc E} (t : ∀ i, Triple P c (B i)) :
     Triple P c (AllOf B) := by
   intro X h
   obtain ⟨i⟩ := ‹Nonempty I›
@@ -128,7 +145,7 @@ theorem Triple.allOf [Nonempty I] {B : I → Ctx Loc} (t : ∀ i, Triple P c (B 
   exact ⟨s,k,fun j => (sat_iff k _).mp (t j X h)⟩
 
 /-- Deterministic on the precondition. The postcondition sees the direct image. -/
-theorem Triple.image (f : Row Loc → Row Loc)
+theorem Triple.image (f : Row Loc D → Row Loc E)
     (eval : ∀ ⦃r⦄, P r → ∀ ⦃x⦄, r.has x → ∀ a z, c x a z ↔ z = some (f x))
     (post : ∀ ⦃r⦄, P r → Q (r.image f)) : Triple P c Q := by
   rintro X ⟨r,h,p⟩
@@ -143,12 +160,12 @@ theorem Triple.image (f : Row Loc → Row Loc)
     · rintro ⟨a,x,hx,b⟩
       exact ⟨x,seen h hx,Option.some.inj ((eval p (seen h hx) a _).mp b)⟩
 
-theorem Triple.ret (e : Value Loc → Value Loc)
+theorem Triple.ret (e : D → E)
     (post : ∀ ⦃r⦄, P r → Q (r.image fun x => (e x.1,x.2))) :
     Triple P (CSL.ret e) Q :=
   Triple.image _ (fun _ _ _ _ _ _ => Iff.rfl) post
 
-theorem Triple.identity (P : Ctx Loc) : Triple P (CSL.ret id) P := by
+theorem Triple.identity (P : Ctx Loc D) : Triple P (CSL.ret id) P := by
   apply Triple.ret
   intro r p
   have e : r.image (fun x => (id x.1, x.2)) = r := by
@@ -157,12 +174,12 @@ theorem Triple.identity (P : Ctx Loc) : Triple P (CSL.ret id) P := by
 
 /-- Convenient sufficient rule for a total primitive. General triples need
 only collective progress, as witnessed by the later examples. -/
-theorem Triple.each {p q : Value Loc → HProp Loc}
+theorem Triple.each {p : D → HProp Loc} {q : E → HProp Loc}
     (eval : ∀ x, row p x → ∀ a, (¬ c x a none) ∧ (∃ y, c x a (some y)) ∧
       ∀ y, c x a (some y) → row q y) : Triple (Upper (Atom p)) c (Upper (Atom q)) := by
   rintro X ⟨r,h,hp⟩
   have hp := upper_atom.mp hp
-  let out : Row Loc → Prop := fun y => ∃ a x, X a (some x) ∧ c x a (some y)
+  let out : Row Loc E → Prop := fun y => ∃ a x, X a (some x) ∧ c x a (some y)
   have live : ∃ y, out y := by
     obtain ⟨x,u⟩ := r.live
     obtain ⟨a,hx⟩ := origin h u
@@ -173,5 +190,6 @@ theorem Triple.each {p q : Value Loc → HProp Loc}
   rintro y ⟨a,x,hx,hy⟩
   exact (eval x (hp (seen h hx)) a).2.2 y hy
 
+end
 end
 end CSL

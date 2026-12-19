@@ -186,7 +186,7 @@ theorem wp_validity (g : Comp Loc) :
     Both (Upper (Atom fun v h => Triple (AtRow (v,h)) (Bind.withFallback g) (fun _ => True)))
       (Lower (Upper (Atom fun v h => Triple (AtRow (v,h)) g (fun _ => True)))) := by
   funext r; apply propext
-  have any : (fun _ => True) ⊢ᶜ Lower (Upper (Atom (Loc := Loc) fun _ _ => True)) := by
+  have any : ((fun _ => True) : Ctx Loc) ⊢ᶜ Lower (Upper (Atom fun _ _ => True)) := by
     intro s _
     obtain ⟨y,h⟩ := s.live
     exact lower_upper_atom.mpr ⟨y,h,trivial⟩

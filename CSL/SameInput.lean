@@ -65,7 +65,7 @@ private theorem pair_bit (b : Bool) (k : Var → Expr Loc) :
   rfl
 
 private theorem bit_fault (f : Comp Loc) (X : Collect Loc) (b : Bool) :
-    observe (extend (f ;; CSL.ret (.pair (.bool b))) X) none ↔
+    observe (extend (f ;; CSL.ret (Value.pair (.bool b))) X) none ↔
       observe (extend f X) none := by
   rw [extend_seq]
   apply exists_congr
@@ -77,7 +77,7 @@ private theorem bit_fault (f : Comp Loc) (X : Collect Loc) (b : Bool) :
   · cases m
 
 private theorem bit_result (f : Comp Loc) (X : Collect Loc) (i j : Bool) (y : Row Loc) :
-    observe (extend (f ;; CSL.ret (.pair (.bool i))) X) (some (.pair (.bool j) y.1,y.2)) ↔
+    observe (extend (f ;; CSL.ret (Value.pair (.bool i))) X) (some (.pair (.bool j) y.1,y.2)) ↔
       j = i ∧ observe (extend f X) (some y) := by
   rw [extend_seq]
   constructor
@@ -91,7 +91,7 @@ private theorem bit_result (f : Comp Loc) (X : Collect Loc) (i j : Bool) (y : Ro
 
 private theorem unit_progress {X : Collect Loc} {r : Cap Loc} (p : Sees X r) :
     Sat (observe (extend (constVal .unit) X)) (fun _ => True) :=
-  (Triple.ret (fun _ => .unit) (P := fun _ => True) (fun _ _ => trivial)) X ⟨r,p,trivial⟩
+  (Triple.ret (fun _ : Value Loc => Value.unit (Loc := Loc)) (P := fun _ => True) (fun _ _ => trivial)) X ⟨r,p,trivial⟩
 
 /-- The independent unit branch gives the comparison a normal result
 even when both clients are silent. Its result has no Boolean field. -/

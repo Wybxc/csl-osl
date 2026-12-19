@@ -29,7 +29,7 @@ theorem reserve_eval (x : Row Loc) (a : Allocator Loc) (z) :
 
 theorem functional (F : HProp Loc) :
     Triple (UnitAtom F) reserve.run (Upper (UnitAtom (fun _ => True))) := by
-  refine (Triple.each (p := fun v h => v = .unit ∧ F h) ?_).strengthen
+  refine (Triple.each (p := fun v h => v = Value.unit ∧ F h) ?_).strengthen
     (fun r h => ⟨r,Group.incl_refl _,h⟩)
   intro x _ a
   simp only [reserve_eval]

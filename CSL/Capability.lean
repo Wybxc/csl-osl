@@ -40,12 +40,12 @@ def merge [Nonempty I] (r : I → Group A) : Group A :=
 
 end Group
 
-abbrev Cap (Loc : Type) [InfiniteLoc Loc] := Group (Row Loc)
-abbrev Ctx (Loc : Type) [InfiniteLoc Loc] := Cap Loc → Prop
+abbrev Cap (Loc : Type) [InfiniteLoc Loc] (A : Type := Value Loc) := Group (Row Loc A)
+abbrev Ctx (Loc : Type) [InfiniteLoc Loc] (A : Type := Value Loc) := Cap Loc A → Prop
 abbrev HProp (Loc : Type) [InfiniteLoc Loc] := Heap Loc → Prop
 abbrev HCtx (Loc : Type) [InfiniteLoc Loc] := Group (Heap Loc) → Prop
 
-variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
+variable {Loc : Type} [InfiniteLoc Loc] {I D : Type}
 
 /-- `m` is precisely the embedding of a nonempty group, with no fault. -/
 structure Represents {A : Type} (m : Outcome A) (r : Group A) : Prop where
@@ -56,28 +56,28 @@ theorem Represents.unique {A : Type} {m : Outcome A} {r s : Group A}
     (hr : Represents m r) (hs : Represents m s) : r = s :=
   Group.ext fun x => (hr.mem x).symm.trans (hs.mem x)
 
-def Sat (m : Outcome (Row Loc)) (P : Ctx Loc) := ∃ r, Represents m r ∧ P r
+def Sat (m : Outcome (Row Loc D)) (P : Ctx Loc D) := ∃ r, Represents m r ∧ P r
 
-theorem sat_iff {m : Outcome (Row Loc)} {r : Cap Loc} (hm : Represents m r) (P : Ctx Loc) :
+theorem sat_iff {m : Outcome (Row Loc D)} {r : Cap Loc D} (hm : Represents m r) (P : Ctx Loc D) :
     Sat m P ↔ P r := by
   constructor
   · rintro ⟨s,hs,h⟩
     exact (hs.unique hm) ▸ h
   · exact fun h => ⟨r,hm,h⟩
 
-theorem invalid_sat {m : Outcome (Row Loc)}
-    (bad : m none ∨ ¬ ∃ x, m (some x)) (P : Ctx Loc) : ¬ Sat m P := by
+theorem invalid_sat {m : Outcome (Row Loc D)}
+    (bad : m none ∨ ¬ ∃ x, m (some x)) (P : Ctx Loc D) : ¬ Sat m P := by
   rintro ⟨r,h,_⟩
   obtain ⟨x,hx⟩ := r.live
   exact bad.elim h.safe (fun e => e ⟨x,(h.mem x).mpr hx⟩)
 
-def Entails (P Q : Ctx Loc) := ∀ ⦃r⦄, P r → Q r
+def Entails (P Q : Ctx Loc D) := ∀ ⦃r⦄, P r → Q r
 infix:45 " ⊢ᶜ " => Entails
 
-def Both (P Q : Ctx Loc) : Ctx Loc := fun r => P r ∧ Q r
-def Neg (P : Ctx Loc) : Ctx Loc := fun r => ¬ P r
-def AllOf (P : I → Ctx Loc) : Ctx Loc := fun r => ∀ i, P i r
-def Alt (P : I → Ctx Loc) : Ctx Loc := fun r => ∃ i, P i r
+def Both (P Q : Ctx Loc D) : Ctx Loc D := fun r => P r ∧ Q r
+def Neg (P : Ctx Loc D) : Ctx Loc D := fun r => ¬ P r
+def AllOf (P : I → Ctx Loc D) : Ctx Loc D := fun r => ∀ i, P i r
+def Alt (P : I → Ctx Loc D) : Ctx Loc D := fun r => ∃ i, P i r
 
 def emp : HProp Loc := fun h => h = Heap.emp
 def pt (p w : Value Loc) : HProp Loc := fun h =>
@@ -96,16 +96,16 @@ def hsep (F G : HProp Loc) : HProp Loc := fun h =>
 def wand (F G : HProp Loc) : HProp Loc := fun h =>
   ∀ f, h.disj f → F f → G (h.join f)
 
-/-- In the public interface a value selects a heap assertion. This is the
+/-- An endpoint selects a heap assertion. The default is one Value. This is the
 only conversion needed when interpreting it on a semantic row. -/
-def row (φ : Value Loc → HProp Loc) : Row Loc → Prop := fun x => φ x.1 x.2
-def Atom (φ : Value Loc → HProp Loc) : Ctx Loc := fun r => ∀ x, r.has x ↔ row φ x
+def row (φ : D → HProp Loc) : Row Loc D → Prop := fun x => φ x.1 x.2
+def Atom (φ : D → HProp Loc) : Ctx Loc D := fun r => ∀ x, r.has x ↔ row φ x
 
 /-- Every semantic row predicate is admitted, without a second lifting. -/
-theorem atom_curry (p : Row Loc → Prop) (r : Cap Loc) :
+theorem atom_curry (p : Row Loc D → Prop) (r : Cap Loc D) :
     Atom (Function.curry p) r ↔ ∀ x, r.has x ↔ p x := Iff.rfl
 
-theorem atom_has {s r : Cap Loc} : Atom (Function.curry s.has) r ↔ r = s :=
+theorem atom_has {s r : Cap Loc D} : Atom (Function.curry s.has) r ↔ r = s :=
   ⟨fun e => Group.ext e, by rintro rfl; exact fun _ => Iff.rfl⟩
 
 /-- Unit convention and singleton case of Atom. Neither changes its binding. -/
@@ -115,17 +115,17 @@ def AtRow (x : Row Loc) : Ctx Loc := Atom (fun v h => (v,h) = x)
 theorem atRow_iff (r : Cap Loc) (x : Row Loc) : AtRow x r ↔ r = Group.one x :=
   atom_has (s := Group.one x)
 
-def Upper (P : Ctx Loc) : Ctx Loc := fun r => ∃ s, r ≤ s ∧ P s
-def Lower (P : Ctx Loc) : Ctx Loc := fun r => ∃ s, s ≤ r ∧ P s
+def Upper (P : Ctx Loc D) : Ctx Loc D := fun r => ∃ s, r ≤ s ∧ P s
+def Lower (P : Ctx Loc D) : Ctx Loc D := fun r => ∃ s, s ≤ r ∧ P s
 
 /-- A nonempty sum. Binary sums and fusion reuse the same witnesses. -/
-def SumOf [Nonempty I] (P : I → Ctx Loc) : Ctx Loc :=
-  fun r => ∃ s : I → Cap Loc, r = Group.merge s ∧ ∀ i, P i (s i)
-def Plus (P Q : Ctx Loc) : Ctx Loc := SumOf (fun b : Bool => cond b P Q)
-def Fusion (P : Ctx Loc) : Ctx Loc :=
+def SumOf [Nonempty I] (P : I → Ctx Loc D) : Ctx Loc D :=
+  fun r => ∃ s : I → Cap Loc D, r = Group.merge s ∧ ∀ i, P i (s i)
+def Plus (P Q : Ctx Loc D) : Ctx Loc D := SumOf (fun b : Bool => cond b P Q)
+def Fusion (P : Ctx Loc D) : Ctx Loc D :=
   fun r => ∃ (J : Type) (_ : Nonempty J), SumOf (fun _ : J => P) r
 
-theorem plus_iff {P Q : Ctx Loc} {r : Cap Loc} :
+theorem plus_iff {P Q : Ctx Loc D} {r : Cap Loc D} :
     Plus P Q r ↔ ∃ s t, r = s.union t ∧ P s ∧ Q t := by
   constructor
   · rintro ⟨s,rfl,p⟩
@@ -152,7 +152,7 @@ theorem plus_iff {P Q : Ctx Loc} {r : Cap Loc} :
       · exact q
       · exact p
 
-theorem upper_atom {φ : Value Loc → HProp Loc} {r : Cap Loc} :
+theorem upper_atom {φ : D → HProp Loc} {r : Cap Loc D} :
     Upper (Atom φ) r ↔ ∀ ⦃x⦄, r.has x → row φ x := by
   constructor
   · rintro ⟨s,h,e⟩ x hx
@@ -161,7 +161,7 @@ theorem upper_atom {φ : Value Loc → HProp Loc} {r : Cap Loc} :
     obtain ⟨x,hx⟩ := r.live
     exact ⟨⟨row φ,x,h hx⟩,fun _ e => h e,fun _ => Iff.rfl⟩
 
-theorem lower_upper_atom {φ : Value Loc → HProp Loc} {r : Cap Loc} :
+theorem lower_upper_atom {φ : D → HProp Loc} {r : Cap Loc D} :
     Lower (Upper (Atom φ)) r ↔ ∃ x, r.has x ∧ row φ x := by
   constructor
   · rintro ⟨s,h,e⟩
@@ -171,7 +171,7 @@ theorem lower_upper_atom {φ : Value Loc → HProp Loc} {r : Cap Loc} :
     refine ⟨Group.one x,by rintro _ rfl; exact hx,upper_atom.mpr ?_⟩
     rintro _ rfl; exact hp
 
-theorem lower_atom {φ : Value Loc → HProp Loc} {r : Cap Loc} :
+theorem lower_atom {φ : D → HProp Loc} {r : Cap Loc D} :
     Lower (Atom φ) r ↔ (∃ x, row φ x) ∧ ∀ x, row φ x → r.has x := by
   constructor
   · rintro ⟨s,h,e⟩
@@ -204,8 +204,8 @@ theorem fusion_iff_tests {P : Ctx Loc} {r : Cap Loc} :
     exact ⟨cover y,by rintro ⟨j,hy⟩; exact j.property.1 hy⟩
 
 /-- Evaluate P on the entire nonempty slice. Only the test binds a value. -/
-def Cond (φ : Value Loc → HProp Loc) (P : Ctx Loc) : Ctx Loc := fun r =>
-  ∀ s : Cap Loc, (∀ x, s.has x ↔ r.has x ∧ row φ x) → P s
+def Cond (φ : D → HProp Loc) (P : Ctx Loc D) : Ctx Loc D := fun r =>
+  ∀ s : Cap Loc D, (∀ x, s.has x ↔ r.has x ∧ row φ x) → P s
 
 def Cross (s : Cap Loc) (t : Group (Heap Loc)) :=
   ∀ ⦃x f⦄, s.has x → t.has f → x.2.disj f

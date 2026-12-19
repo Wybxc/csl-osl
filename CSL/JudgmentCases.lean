@@ -99,9 +99,9 @@ example (P : Ctx Loc) : [csl| x : P ⊢ x : P] := by
     let _ : Prop := [csl| (x,x) : P ⊢ x : P]
   exact Triple.identity P
 
-example : (_. emp) = Atom (Loc := Loc) (fun _ => emp) := rfl
+example : ((_. emp) : Ctx Loc) = Atom (Loc := Loc) (fun _ => emp) := rfl
 example (w : Value Loc) : (p. p ↦ w) = Atom (fun p => pt p w) := rfl
-example (w : Value Loc) : (r. r = w) = Atom (fun v _ => v = w) := rfl
+example (w : Value Loc) : ((r. r = w) : Ctx Loc) = Atom (fun v _ => v = w) := rfl
 example (f : Value Loc → Value Loc) : f .unit = (f .unit) := rfl
 example (x : Row Loc) : x.1 = (x.1) := rfl
 example : (fun x : Nat ↦ x) 0 = 0 := rfl

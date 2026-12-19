@@ -133,7 +133,7 @@ theorem cut_upper_iff (hf : Prog f) (hg : Prog g) :
     HasCut P f g (Upper Q) ↔ Triple P (f ;; g) (Upper Q) ∧
       ∃ φ : Value Loc → HProp Loc, Triple P f (Lower (Upper (Atom φ))) ∧
         Triple (Upper (Atom φ)) g (fun _ => True) := by
-  have hit : Lower (Upper (Atom (Loc := Loc) fun _ _ => True)) = fun _ => True := by
+  have hit : Lower (Upper (Atom (Loc := Loc) fun _ : Value Loc => fun _ => True)) = fun _ => True := by
     funext r; apply propext
     obtain ⟨x,m⟩ := r.live
     exact iff_true_intro (lower_upper_atom.mpr ⟨x,m,trivial⟩)

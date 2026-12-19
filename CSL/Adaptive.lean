@@ -60,10 +60,10 @@ every supplier of M and every public body safe on M. Only the
 postcondition of the test depends on the supplier and entrance. -/
 theorem client_for (M : Ctx Loc) :
     ∃ b : Var → Expr Loc, Triple M (fromInput b) (fun _ => True) ∧
-      ∀ P f, Triple P f M →
+      ∀ (P : Ctx Loc) f, Triple P f M →
         let R := Reach P (f ;; fromInput b)
         Triple P (f ;; fromInput b) R ∧
-        ∀ P' g, Triple P' (g ;; fromInput b) R ↔
+        ∀ (P' : Ctx Loc) g, Triple P' (g ;; fromInput b) R ↔
           ∀ (k : Var → Expr Loc), Triple M (either (fromInput k) (CSL.ret id)) (fun _ => True) →
             ∀ Q, Triple P (f ;; fromInput k) Q → Triple P' (g ;; fromInput k) Q := by
   let S := fun X => Sat (observe X) M
@@ -166,7 +166,7 @@ theorem adaptive_clients (Loc : Type) [InfiniteLoc Loc] :
       ∀ P f, Prog f → Triple P f (fun _ => True) →
       let t := fromInput (b (fun i => Triple P f (Upper (Atom (W i)))))
       let R := Reach P (f ;; t)
-      Triple P (f ;; t) R ∧ ∀ P' g,
+      Triple P (f ;; t) R ∧ ∀ (P' : Ctx Loc) g,
         (Triple P' (g ;; t) R ↔ ∀ Q, Triple P (f ;; t) Q → Triple P' (g ;; t) Q) ∧
         (Triple P' (g ;; t) R ↔ ∀ (k : Var → Expr Loc) Q,
           Triple P (f ;; fromInput k) Q → Triple P' (g ;; fromInput k) Q) := by
@@ -190,7 +190,7 @@ theorem adaptive_clients (Loc : Type) [InfiniteLoc Loc] :
 entrances and needs no progress assumption on the replacement. -/
 theorem uniform_clients (Loc : Type) [InfiniteLoc Loc] :
     ∃ b : (Nat → Prop) → Var → Expr Loc, ∀ (P : Ctx Loc) f, Prog f →
-      Triple P f (fun _ => True) → ∀ P' g,
+      Triple P f (fun _ => True) → ∀ (P' : Ctx Loc) g,
       ((∀ D Q, Triple P (f ;; fromInput (b D)) Q → Triple P' (g ;; fromInput (b D)) Q) ↔
        ∀ (k : Var → Expr Loc) Q,
          Triple P (f ;; fromInput k) Q → Triple P' (g ;; fromInput k) Q) := by

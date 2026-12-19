@@ -68,7 +68,7 @@ theorem silent_key (fail : Bool) :
   obtain ⟨p,_⟩ := Heap.fresh (Heap.emp (Loc := Loc))
   let A := fun i : Value Loc => i = .int 0 ∨ i = .int 1
   let D := fun i v : Value Loc => i = .int 0 ∧ v = .int 0
-  let P := Atom (fun i h => A i ∧ emp h)
+  let P : Ctx Loc := Atom (fun i h => A i ∧ emp h)
   have pre : P ⊢ᶜ Resource emp P := by rw [resource_emp]; exact fun _ m => m
   have sat : ∃ r, P r :=
     ⟨⟨row (fun i h => A i ∧ emp h),(.int 0,Heap.emp),.inl rfl,rfl⟩,fun _ => Iff.rfl⟩
