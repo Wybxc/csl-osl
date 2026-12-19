@@ -378,3 +378,14 @@ run_cmd do
 #print axioms CSL.Peers.clients_differ
 #print axioms CSL.Peers.scrubbed
 #print axioms CSL.Peers.cleanup_framed
+
+#print axioms CSL.HeapLang.reserve_cell
+#print axioms CSL.HeapLang.pair_contract
+#print axioms CSL.HeapLang.project_blind
+#print axioms CSL.HeapLang.project_after_pair
+#print axioms CSL.HeapLang.pair_theory
+#print axioms CSL.HeapLang.all_lexical_iff
+#print axioms CSL.Peers.retain_separates
+#print axioms CSL.Peers.marked_handles
+#print axioms CSL.Requery.paired_same_theory
+#print axioms CSL.Requery.no_paired_cut

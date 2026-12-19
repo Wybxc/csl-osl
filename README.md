@@ -213,6 +213,26 @@ by a caller that frees its own handle. Two implementations meet it. A
 third has exactly the same ordinary output contracts as the first at
 the specified input but makes this caller free the same cell twice.
 
+## How much does the input type matter?
+
+Changing the input type makes a difference. For the two linked
+cells, give the caller an extra cell that records which end it chose.
+An ordinary postcondition can now check that this end survived.
+[The examples](CSL/SnapshotCases.lean) test this distinction and show
+why saving the input still cannot recover a hidden allocation policy.
+
+[For public unary expressions](CSL/Snapshot.lean), inclusion of **all**
+ordinary contracts is equivalent to inclusion of all contracts that
+return the argument alongside the result. This characterizes replacement
+for lexical clients justified by a public cut on that pair. The proof
+[reserves one location](CSL/Reserve.lean) by consistently moving all
+locations, including dangling pointers in nested values. It transports
+policies in both directions and reflects faults separately. The test
+may change the input assertion even when no address was initially free
+across the group. It uses arbitrary semantic context assertions. No new
+program construct, persistent environment or computable assertion
+translation is assumed.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |

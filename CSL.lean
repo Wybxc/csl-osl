@@ -18,4 +18,4 @@ import CSL.RefreshCases
 import CSL.BindCases
 import CSL.HidingCases
 import CSL.Scope
-import CSL.Peers
+import CSL.SnapshotCases
