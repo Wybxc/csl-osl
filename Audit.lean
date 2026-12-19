@@ -140,3 +140,7 @@ run_cmd do
 #print axioms CSL.Counterexample.missing_access
 #print axioms CSL.Counterexample.read_after_free
 #print axioms CSL.Counterexample.invalid_choice
+#print axioms CSL.Scratch.compare_invalid
+#print axioms CSL.Scratch.fill_cell
+#print axioms CSL.Relay.remove_signal
+#print axioms CSL.Triple.frame_row

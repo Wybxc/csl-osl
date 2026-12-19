@@ -6,30 +6,14 @@ import CSL.Witness
 This file keeps ownership facts separate from visible result tests. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {x y : Row V} {f : Heap V} {c : Comp V}
-
-/-- A convenient instance of ordinary frame. Only the input disjointness
-is an obligation for the caller. -/
-theorem Triple.frame_row (t : Triple (AtRow x) c (AtRow y)) (hc : Prog c)
-    (d : x.2.disj f) : Triple (AtRow (attach x f)) c (AtRow (attach y f)) := by
-  have image (z : Row V) : (Group.one z).image (fun w => attach w f) =
-      Group.one (attach z f) := by
-    apply Group.ext; intro w; simp [Group.image,Group.one]
-  refine (t.frame hc (· = f)).consequence ?_ ?_
-  · intro r a
-    apply resource_fixed.mpr
-    exact ⟨Group.one x,fun _ => Iff.rfl,by rintro _ rfl; exact d,
-      ((atRow_iff ..).mp a).trans (image x).symm⟩
-  · intro r a
-    obtain ⟨s,b,_,e⟩ := resource_fixed.mp a
-    apply (atRow_iff ..).mpr
-    rw [e,(atRow_iff ..).mp b,image]
+variable {V : Type} [Space V]
 
 /-- Access to one cell rules out its return as the new location.
 The proof uses an ordinary allocation contract and separation alone. -/
-theorem Triple.alloc_avoids (p : Loc V) (old w v : V) :
-    Triple (AtRow (v,Heap.cell p old)) (CSL.alloc w)
-      (Upper (Atom (fun u h => u ≠ p.val ∧ hsep (pt u w) (pt p.val old) h))) := by
+theorem Triple.alloc_avoids (p old w v : V) :
+    Triple (Atom (fun u h => u = v ∧ pt p old h)) (CSL.alloc w)
+      (Upper (Atom (fun u h => u ≠ p ∧ hsep (pt u w) (pt p old) h))) := by
+  apply Triple.of_pt; rintro p rfl
   rw [pt_loc]
   have call := ((Triple.alloc w v).frame (.alloc w) (· = Heap.cell p old)).strengthen
     (attach_empty v (Heap.cell p old))
@@ -50,12 +34,16 @@ theorem Triple.alloc_avoids (p : Loc V) (old w v : V) :
 
 /-- A temporary address may control the reply. Agreement is needed only
 on addresses that can be fresh for this particular owned cell. -/
-theorem Scratch.owned (p : Loc V) (old init w v out : V) (reply : V → V → V)
-    (e : ∀ q : Loc V, q ≠ p → reply q.val w = out) :
-    Triple (AtRow (v,Heap.cell p old)) (Scratch.run init w reply)
-      (AtRow (out,Heap.cell p old)) := by
+theorem Scratch.owned (p old init w v out : V) (reply : V → V → V)
+    (e : ∀ q, Space.address q → q ≠ p → reply q w = out) :
+    Triple (Atom (fun u h => u = v ∧ pt p old h)) (Scratch.run init w reply)
+      (Atom (fun u h => u = out ∧ pt p old h)) := by
+  apply Triple.of_pt; rintro p rfl
+  rw [atom_cell]
   unfold Scratch.run
-  apply (Triple.alloc_avoids p old init v).bind
+  have a := Triple.alloc_avoids p.val old init v
+  rw [atom_cell] at a
+  apply a.bind
   rw [← upper_atRow (out,Heap.cell p old)]
   apply Triple.rows
   rintro ⟨u,h⟩ ⟨ne,l,f,d,b,⟨q,hq,hl⟩,hf⟩
@@ -65,24 +53,43 @@ theorem Scratch.owned (p : Loc V) (old init w v out : V) (reply : V → V → V)
   rw [pt_loc] at hf
   change h = l.join f at b
   subst u; subst h; subst l; subst f
-  have distinct : q ≠ p := fun eq => ne (congrArg Subtype.val eq)
   have prog : Prog (Scratch.fill q.val w reply) :=
     .seq (.seq (.write _ _) (.read _)) (.input fun _ => .seq (.free _) (.constVal _))
-  have t := (Scratch.fill_cell q init w reply).frame_row prog d
-  simp only [attach,e q distinct,Heap.emp_join] at t
+  have fill := Scratch.fill_cell q.val init w reply
+  rw [atom_cell] at fill
+  have t := fill.frame_row prog d
+  simp only [attach,e q.val q.property ne,Heap.emp_join] at t
   change Triple _ _ (Upper (AtRow (out,Heap.cell p old)))
   rw [upper_atRow]
   exact t.dispatch
 
 open Classical in
 /-- The same test will be sensitive when p is dangling. -/
-theorem Scratch.compare_owned (p : Loc V) (old init w v yes no : V) (R : HCtx V) :
-    Triple (Sep (AtRow (v,Heap.cell p old)) R)
-      (Scratch.run init w (fun q _ => if q = p.val then yes else no))
-      (Sep (AtRow (no,Heap.cell p old)) R) := by
-  have u := Scratch.owned p old init w v no (fun q _ => if q = p.val then yes else no)
-    (fun _ h => ite_eq_right fun e => h (Subtype.ext e))
+theorem Scratch.compare_owned (p old init w v yes no : V) (R : HCtx V) :
+    Triple (Sep (Atom (fun u h => u = v ∧ pt p old h)) R)
+      (Scratch.run init w (fun q _ => if q = p then yes else no))
+      (Sep (Atom (fun u h => u = no ∧ pt p old h)) R) := by
+  have u := Scratch.owned p old init w v no (fun q _ => if q = p then yes else no)
+    (fun _ _ h => ite_eq_right h)
   exact u.independent (Scratch.program ..) (tight_atom _) R
+
+open Classical in
+/-- Comparing a freshly allocated address with a non-address is safe.
+Dereferencing that same non-address would fault. -/
+theorem Scratch.compare_invalid {p : V} (bad : ¬ Space.address p)
+    (init w v yes no : V) (R : HCtx V) :
+    Triple (Sep (AtRow (v,Heap.emp)) R)
+      (Scratch.run init w (fun q _ => if q = p then yes else no))
+      (Sep (AtRow (no,Heap.emp)) R) := by
+  have t : Triple (AtRow (v,Heap.emp))
+      (Scratch.run init w (fun q _ => if q = p then yes else no))
+      (Upper (AtRow (no,Heap.emp))) := by
+    apply Scratch.contract
+    intro q
+    have ne : q.val ≠ p := fun eq => bad (eq ▸ q.property)
+    rw [ite_eq_right ne]
+  rw [upper_atRow] at t
+  exact t.independent (Scratch.program ..) (tight_atom _) R
 
 end
 end CSL

@@ -93,13 +93,10 @@ theorem select_positive [Nonempty I] (a : Routes I) :
 theorem remove_signal (ne : p ≠ j) (n : Nat) (w : Word) :
     Triple (AtRow (received p j n w)) (free p.val)
       (AtRow (Space.unit,Heap.cell j w)) := by
-  apply Triple.point
-  intro a z
-  have e : (Heap.cell j w).get p = none := Heap.get_other _ _ ne
-  unfold received
-  rw [free,access_hit (Heap.join_owned (Heap.get_cell p (bit true)))]
-  rw [Heap.put_join e]
-  simp [Heap.cell,Heap.put_same (Heap.get_emp p)]
+  have t := Triple.free p.val (bit true) (request n)
+  rw [atom_cell,unit_emp] at t
+  simpa only [attach,received,Heap.emp_join] using
+    t.frame_row (.free _) (cell_disjoint ne (bit true) w)
 
 theorem begin_wait (j : Addr) (w : Word) :
     AtRow (start,Heap.cell j w) ⊢ᶜ Resource (pt j.val w) batch := by

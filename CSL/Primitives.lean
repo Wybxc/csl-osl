@@ -34,6 +34,23 @@ theorem lower_atRow {x : Row V} {r : Cap V} : Lower (AtRow x) r ↔ r.has x := b
   · rintro ⟨_,d,h⟩; exact d ((h x).mpr rfl)
   · exact fun h => ⟨Group.one x,by rintro _ rfl; exact h,fun _ => Iff.rfl⟩
 
+/-- A convenient instance of ordinary frame. Only the input disjointness
+is an obligation for the caller. -/
+theorem Triple.frame_row {f : Heap V} (t : Triple (AtRow x) c (AtRow y)) (hc : Prog c)
+    (d : x.2.disj f) : Triple (AtRow (attach x f)) c (AtRow (attach y f)) := by
+  have image (z : Row V) : (Group.one z).image (fun w => attach w f) =
+      Group.one (attach z f) := by
+    apply Group.ext; intro w; simp [Group.image,Group.one]
+  refine (t.frame hc (· = f)).consequence ?_ ?_
+  · intro r a
+    apply resource_fixed.mpr
+    exact ⟨Group.one x,fun _ => Iff.rfl,by rintro _ rfl; exact d,
+      ((atRow_iff ..).mp a).trans (image x).symm⟩
+  · intro r a
+    obtain ⟨s,b,_,e⟩ := resource_fixed.mp a
+    apply (atRow_iff ..).mpr
+    rw [e,(atRow_iff ..).mp b,image]
+
 theorem unit_emp : UnitAtom (V := V) emp = AtRow (Space.unit,Heap.emp) := by
   funext r; simp [UnitAtom,Atom,row,emp,AtRow,Prod.ext_iff]
 

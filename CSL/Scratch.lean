@@ -26,23 +26,25 @@ theorem program (init w : V) (reply : V → V → V) : Prog (run init w reply) :
   .seq (.alloc _) (.input fun _ => .seq (.seq (.write _ _) (.read _))
     (.input fun _ => .seq (.free _) (.constVal _)))
 
-theorem fill_cell (p : Loc V) (init w : V) (reply : V → V → V) :
-    Triple (AtRow (p.val, Heap.cell p init)) (fill p.val w reply)
-      (AtRow (reply p.val w,Heap.emp)) := by
-  have t := (Triple.write p.val init w p.val).bind (Triple.read p.val w Space.unit)
-  rw [atom_cell,atom_cell] at t
-  apply t.bind
-  apply Triple.dispatch
-  have u := Triple.free p.val w w
-  rw [atom_cell,unit_emp] at u
-  exact u.bind (Triple.const _ _)
+theorem fill_cell (p init w : V) (reply : V → V → V) :
+    Triple (Atom (fun u h => u = p ∧ pt p init h)) (fill p w reply)
+      (AtRow (reply p w,Heap.emp)) := by
+  apply ((Triple.write p init w p).bind (Triple.read p w Space.unit)).bind
+  unfold finish
+  apply Triple.inputAt (v := w)
+  · apply (Triple.free p w w).bind
+    rw [unit_emp]; exact Triple.const _ _
+  · intro r m; apply upper_atom.mpr
+    intro x h; exact ((m x).mp h).1
 
 theorem contract (v init w : V) (reply : V → V → V) {q : V → HProp V}
     (post : ∀ p : Loc V, q (reply p.val w) Heap.emp) :
     Triple (AtRow (v,Heap.emp)) (run init w reply) (Upper (Atom q)) := by
   apply Triple.withCell
   intro p; apply Triple.of_pt; rintro a rfl
-  exact (fill_cell a init w reply).eachOut (post a)
+  have t := fill_cell a.val init w reply
+  rw [atom_cell] at t
+  exact t.eachOut (post a)
 
 theorem hidden (v init w : V) (g : V → V) :
     Triple (AtRow (v,Heap.emp)) (run init w (fun _ u => g u)) (AtRow (g w,Heap.emp)) :=
