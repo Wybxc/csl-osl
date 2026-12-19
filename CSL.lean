@@ -1,9 +1,10 @@
-import CSL.Frame
-import CSL.Rules
-import CSL.ReceiptCases
-import CSL.Requery
-import CSL.Blind
+import CSL.HeapSyntax
+import CSL.Renaming
+import CSL.Opacity
+import CSL.Drain
+import CSL.FrameCases
 import CSL.Boundaries
 import CSL.RelayCases
 import CSL.Regression
 import CSL.NumberingCases
+import CSL.SurfaceTests

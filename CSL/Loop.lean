@@ -7,23 +7,23 @@ does not change. We prove preservation of arbitrary nonempty joins in the
 recursive argument, and the least fixed point and finite exit principles. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {I : Type}
-  {b : V → Bool} {c k l : Comp V} {P : Ctx V} {p : V → HProp V}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
+  {b : Value Loc → Bool} {c k l : Comp Loc} {P : Ctx Loc} {p : Value Loc → HProp Loc}
 
-def Below (c k : Comp V) := ∀ x a z, c x a z → k x a z
-def turn (b : V → Bool) (c k : Comp V) := branch b (c ;; k) (ret id)
-def approx (b : V → Bool) (c : Comp V) : Nat → Comp V
+def Below (c k : Comp Loc) := ∀ x a z, c x a z → k x a z
+def turn (b : Value Loc → Bool) (c k : Comp Loc) := branch b (c ;; k) (ret id)
+def approx (b : Value Loc → Bool) (c : Comp Loc) : Nat → Comp Loc
   | 0 => bottom
   | n+1 => turn b c (approx b c n)
-def loop (b : V → Bool) (c : Comp V) := choice (approx b c)
+def loop (b : Value Loc → Bool) (c : Comp Loc) := choice (approx b c)
 
-theorem turn_step {x : Row V} (e : b x.1 = true) :
+theorem turn_step {x : Row Loc} (e : b x.1 = true) :
     turn b c k x = (c ;; k) x := branch_true e
-theorem turn_done {x : Row V} (e : b x.1 = false) :
+theorem turn_done {x : Row Loc} (e : b x.1 = false) :
     turn b c k x = pure x := by
   rw [turn,branch_false e]; rfl
 
-theorem turn_mono (b : V → Bool) (c : Comp V) (h : Below k l) :
+theorem turn_mono (b : Value Loc → Bool) (c : Comp Loc) (h : Below k l) :
     Below (turn b c k) (turn b c l) := by
   intro x a z
   cases e : b x.1
@@ -35,7 +35,7 @@ theorem turn_mono (b : V → Bool) (c : Comp V) (h : Below k l) :
     · exact .inl bad
     · exact .inr ⟨y,v,h y a z w⟩
 
-theorem turn_union [Nonempty I] (b : V → Bool) (c : Comp V) (ks : I → Comp V) :
+theorem turn_union [Nonempty I] (b : Value Loc → Bool) (c : Comp Loc) (ks : I → Comp Loc) :
     turn b c (choice ks) = choice (fun i => turn b c (ks i)) := by
   funext x a z
   apply propext
@@ -52,13 +52,13 @@ theorem turn_union [Nonempty I] (b : V → Bool) (c : Comp V) (ks : I → Comp V
       · exact .inl bad
       · exact .inr ⟨y,u,j,v⟩
 
-theorem approx_mono (b : V → Bool) (c : Comp V) (n : Nat) :
+theorem approx_mono (b : Value Loc → Bool) (c : Comp Loc) (n : Nat) :
     Below (approx b c n) (approx b c (n+1)) := by
   induction n with
   | zero => exact fun _ _ _ h => False.elim h
   | succ _ ih => exact turn_mono b c ih
 
-theorem loop_eq (b : V → Bool) (c : Comp V) : loop b c = turn b c (loop b c) := by
+theorem loop_eq (b : Value Loc → Bool) (c : Comp Loc) : loop b c = turn b c (loop b c) := by
   unfold loop; rw [turn_union]
   funext x a z; apply propext
   constructor
@@ -76,36 +76,36 @@ theorem loop_least (h : Below (turn b c k) k) : Below (loop b c) k := by
   rintro x a z ⟨n,u⟩
   exact le n x a z u
 
-theorem Prog.approx (hc : Prog c) (b : V → Bool) (n : Nat) : Prog (CSL.approx b c n) := by
+theorem Prog.approx (hc : Prog c) (b : Value Loc → Bool) (n : Nat) : Prog (CSL.approx b c n) := by
   induction n with
   | zero => exact .bottom
   | succ n ih => exact .branch b (.seq hc ih) (.ret _)
 
-theorem Prog.loop (hc : Prog c) (b : V → Bool) : Prog (CSL.loop b c) :=
+theorem Prog.loop (hc : Prog c) (b : Value Loc → Bool) : Prog (CSL.loop b c) :=
   .choice (hc.approx b)
 
-theorem approx_done {x : Row V} (e : b x.1 = false) (n : Nat) (a : Allocator V) (z) :
+theorem approx_done {x : Row Loc} (e : b x.1 = false) (n : Nat) (a : Allocator Loc) (z) :
     approx b c (n+1) x a z ↔ z = some x := by
   rw [approx,turn_done e]; rfl
 
-theorem approx_step {x : Row V} (e : b x.1 = true) (n : Nat) (a : Allocator V) (z) :
+theorem approx_step {x : Row Loc} (e : b x.1 = true) (n : Nat) (a : Allocator Loc) (z) :
     approx b c (n+1) x a z ↔
       (z = none ∧ c x a none) ∨ ∃ y, c x a (some y) ∧ approx b c n y a z := by
   rw [approx,turn_step e]
   exact Outcome.bind_mem (c x a) (fun y => approx b c n y a) z
 
-theorem loop_done {x : Row V} (e : b x.1 = false) (a : Allocator V) (z) :
+theorem loop_done {x : Row Loc} (e : b x.1 = false) (a : Allocator Loc) (z) :
     loop b c x a z ↔ z = some x := by
   rw [loop_eq,turn_done e]; rfl
 
-theorem loop_step {x : Row V} (e : b x.1 = true) (a : Allocator V) (y : Row V) :
+theorem loop_step {x : Row Loc} (e : b x.1 = true) (a : Allocator Loc) (y : Row Loc) :
     loop b c x a (some y) ↔ ∃ u, c x a (some u) ∧ loop b c u a (some y) := by
   have eq : loop b c x = (c ;; loop b c) x :=
     (congrFun (loop_eq b c) x).trans (turn_step e)
   rw [eq]; exact seq_normal
 
 /-- The invariant is a safety obligation. It need not prove body progress. -/
-def Preserves (p : V → HProp V) (b : V → Bool) (c : Comp V) :=
+def Preserves (p : Value Loc → HProp Loc) (b : Value Loc → Bool) (c : Comp Loc) :=
   ∀ x, row p x → b x.1 = true → ∀ a z, c x a z → ∃ y, z = some y ∧ row p y
 
 /-- The skip choice is used only in the proof. It supplies progress on
@@ -126,7 +126,7 @@ theorem preserves_iff_skip :
     exact ub (r := Group.one x) (upper_atom.mpr (by rintro _ rfl; exact ⟨hx,e⟩))
       (x := x) rfl
 
-def exitTest (p : V → HProp V) (b : V → Bool) : V → HProp V :=
+def exitTest (p : Value Loc → HProp Loc) (b : Value Loc → Bool) : Value Loc → HProp Loc :=
   fun v h => p v h ∧ b v = false
 
 theorem Preserves.approx_exit (h : Preserves p b c) (n : Nat) :
@@ -149,7 +149,7 @@ theorem Preserves.bound (h : Preserves p b c) (init : P ⊢ᶜ Upper (Atom p)) :
   exact h.approx_exit n x (upper_atom.mp (init u) hx) a z e
 
 /-- An exact progress obligation, not a uniform unrolling bound. -/
-def FiniteExit (P : Ctx V) (b : V → Bool) (c : Comp V) :=
+def FiniteExit (P : Ctx Loc) (b : Value Loc → Bool) (c : Comp Loc) :=
   ∀ ⦃r⦄, P r → ∃ x, r.has x ∧ ∀ a, ∃ n y, approx b c n x a (some y)
 
 theorem loop_progress_iff (h : Preserves p b c) (init : P ⊢ᶜ Upper (Atom p)) :
@@ -187,7 +187,7 @@ theorem Triple.whileRule
 change from step to step. Restrict the actual indexed execution each time
 so the same allocator is used throughout a run. -/
 theorem Triple.while_descent {lt : I → I → Prop} (wf : WellFounded lt)
-    (A : I → Ctx V) (init : P ⊢ᶜ Upper (Atom p))
+    (A : I → Ctx Loc) (init : P ⊢ᶜ Upper (Atom p))
     (keep : Triple (Upper (Atom fun v h => p v h ∧ b v = true))
       (CSL.either c (CSL.ret id)) (Upper (Atom p)))
     (start : P ⊢ᶜ fun r => Lower (Upper (Atom (guardAt b false))) r ∨
@@ -202,7 +202,7 @@ theorem Triple.while_descent {lt : I → I → Prop} (wf : WellFounded lt)
     obtain ⟨x,hx,e⟩ := lower_upper_atom.mp u
     obtain ⟨a,ha⟩ := origin h hx
     exact ⟨x,a,step.mpr ⟨x,ha,(loop_done e a _).mpr rfl⟩⟩
-  have smaller (i : I) : ∀ ⦃X : Collect V⦄ ⦃r⦄, Sees X r → Lower (A i) r →
+  have smaller (i : I) : ∀ ⦃X : Collect Loc⦄ ⦃r⦄, Sees X r → Lower (A i) r →
       ∃ y, observe (extend (loop b c) X) (some y) := by
     induction i using wf.induction with
     | h i ih =>

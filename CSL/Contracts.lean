@@ -7,12 +7,12 @@ No new assertion or program predicate is needed. The explicit currying of
 membership appears only in the semantic characterizations below. -/
 namespace CSL
 noncomputable section
-variable {V I : Type} [Space V] {c f g : Comp V} {P Q W D M : Ctx V}
-  {s : Cap V}
+variable {Loc I : Type} [InfiniteLoc Loc] {c f g : Comp Loc} {P Q W D M : Ctx Loc}
+  {s : Cap Loc}
 
 /-- Neither postcondition needs to be tight on its own. -/
 theorem Triple.independent_with (t : Triple P c Q) (hc : Prog c)
-    (aux : Triple P c D) (joint : Tight (Both Q D)) (R : HCtx V) :
+    (aux : Triple P c D) (joint : Tight (Both Q D)) (R : HCtx Loc) :
     Triple (Sep P R) c (Sep Q R) := by
   apply ((t.both aux).independent hc joint R).weaken
   rintro _ ⟨u,T,d,e,q,h⟩
@@ -35,7 +35,7 @@ theorem Triple.joint_iff_reach (t : Triple P c Q) :
 /-- A local certificate may be shared by many inputs. Its precondition
 only needs to cover the current visible group. Overlaps are harmless. -/
 theorem Triple.independent_of_cover (t : Triple P c Q) (hc : Prog c)
-    (cert : ∀ s, P s → ∃ W D, W s ∧ Triple W c D ∧ Tight (Both Q D)) (R : HCtx V) :
+    (cert : ∀ s, P s → ∃ W D, W s ∧ Triple W c D ∧ Tight (Both Q D)) (R : HCtx Loc) :
     Triple (Sep P R) c (Sep Q R) := by
   rintro X ⟨r,h,s,T,d,e,p,l⟩
   obtain ⟨W,D,w,a,j⟩ := cert s p
@@ -47,7 +47,7 @@ theorem Triple.independent_of_cover (t : Triple P c Q) (hc : Prog c)
 single complete visible output over *all* indexings of the input.
 One direction uses the maximal indexing of s and monotonicity of exits. -/
 theorem Triple.atom_post_iff (t : Triple P c Q) (p : P s) :
-    (∃ u : Cap V, Triple (Atom (Function.curry s.has)) c (Atom (Function.curry u.has))) ↔
+    (∃ u : Cap Loc, Triple (Atom (Function.curry s.has)) c (Atom (Function.curry u.has))) ↔
       ∃ W D, W s ∧ Triple W c D ∧ Tight (Both Q D) := by
   constructor
   · rintro ⟨u,a⟩
@@ -66,9 +66,9 @@ theorem Triple.atom_post_iff (t : Triple P c Q) (p : P s) :
 
 /-- The disjunction is *between* ordinary triples. A disjunction inside
 a single postcondition would make the decision vary with the indexing. -/
-theorem atom_post_iff_tests (s : Cap V) (c : Comp V) :
-    (∃ u : Cap V, Triple (Atom (Function.curry s.has)) c (Atom (Function.curry u.has))) ↔
-    ∀ φ : V → HProp V,
+theorem atom_post_iff_tests (s : Cap Loc) (c : Comp Loc) :
+    (∃ u : Cap Loc, Triple (Atom (Function.curry s.has)) c (Atom (Function.curry u.has))) ↔
+    ∀ φ : Value Loc → HProp Loc,
       Triple (Atom (Function.curry s.has)) c (Lower (Upper (Atom φ))) ∨
       Triple (Atom (Function.curry s.has)) c (Upper (Atom (fun v h => ¬ φ v h))) := by
   constructor
@@ -101,17 +101,17 @@ theorem atom_post_iff_tests (s : Cap V) (c : Comp V) :
 may have different complete intermediate and final results. -/
 theorem atom_post_bind
     (t : Triple (Atom (Function.curry s.has)) f M)
-    (a : ∃ u : Cap V, Triple (Atom (Function.curry s.has)) f (Atom (Function.curry u.has)))
-    (b : ∀ u, M u → ∃ v : Cap V, Triple (Atom (Function.curry u.has)) g
+    (a : ∃ u : Cap Loc, Triple (Atom (Function.curry s.has)) f (Atom (Function.curry u.has)))
+    (b : ∀ u, M u → ∃ v : Cap Loc, Triple (Atom (Function.curry u.has)) g
       (Atom (Function.curry v.has))) :
-    ∃ v : Cap V, Triple (Atom (Function.curry s.has)) (f ;; g) (Atom (Function.curry v.has)) := by
+    ∃ v : Cap Loc, Triple (Atom (Function.curry s.has)) (f ;; g) (Atom (Function.curry v.has)) := by
   obtain ⟨u,h⟩ := a
   obtain ⟨r,_,q,e⟩ := (t.both h).run (spread_sees s) (atom_has.mpr rfl)
   have eq := atom_has.mp e; subst r
   obtain ⟨v,k⟩ := b u q
   exact ⟨v,h.bind k⟩
 
-theorem sum_atoms [Nonempty I] (s : I → Cap V) :
+theorem sum_atoms [Nonempty I] (s : I → Cap Loc) :
     SumOf (fun i => Atom (Function.curry (s i).has)) =
       Atom (Function.curry (Group.merge s).has) := by
   funext r; apply propext
@@ -122,30 +122,30 @@ theorem sum_atoms [Nonempty I] (s : I → Cap V) :
   · intro h
     exact ⟨s,atom_has.mp h,fun _ => atom_has.mpr rfl⟩
 
-theorem atom_post_choice [Nonempty I] {k : I → Comp V}
-    (a : ∀ i, ∃ u : Cap V, Triple P (k i) (Atom (Function.curry u.has))) :
-    ∃ u : Cap V, Triple P (choice k) (Atom (Function.curry u.has)) := by
+theorem atom_post_choice [Nonempty I] {k : I → Comp Loc}
+    (a : ∀ i, ∃ u : Cap Loc, Triple P (k i) (Atom (Function.curry u.has))) :
+    ∃ u : Cap Loc, Triple P (choice k) (Atom (Function.curry u.has)) := by
   obtain ⟨u,h⟩ := Classical.axiomOfChoice a
   refine ⟨Group.merge u,?_⟩
   rw [← sum_atoms]
   exact Triple.choice h
 
-theorem atom_post_sum [Nonempty I] {s : I → Cap V}
-    (a : ∀ i, ∃ u : Cap V, Triple (Atom (Function.curry (s i).has)) c
+theorem atom_post_sum [Nonempty I] {s : I → Cap Loc}
+    (a : ∀ i, ∃ u : Cap Loc, Triple (Atom (Function.curry (s i).has)) c
       (Atom (Function.curry u.has))) :
-    ∃ u : Cap V, Triple (Atom (Function.curry (Group.merge s).has)) c
+    ∃ u : Cap Loc, Triple (Atom (Function.curry (Group.merge s).has)) c
       (Atom (Function.curry u.has)) := by
   obtain ⟨u,h⟩ := Classical.axiomOfChoice a
   refine ⟨Group.merge u,?_⟩
   rw [← sum_atoms,← sum_atoms]
   exact Triple.sumOf h
 
-theorem into_fusion (P : Ctx V) : P ⊢ᶜ Fusion P := by
+theorem into_fusion (P : Ctx Loc) : P ⊢ᶜ Fusion P := by
   intro r h
   refine ⟨Unit,inferInstance,fun _ => r,?_,fun _ => h⟩
   exact Group.ext (fun x => ⟨fun b => ⟨(),b⟩,by rintro ⟨_,a⟩; exact a⟩)
 
-theorem fusion_atom (φ : V → HProp V) : Fusion (Atom φ) = Atom φ := by
+theorem fusion_atom (φ : Value Loc → HProp Loc) : Fusion (Atom φ) = Atom φ := by
   funext r; apply propext; constructor
   · rintro ⟨J,inst,s,rfl,h⟩ x
     constructor
@@ -156,9 +156,9 @@ theorem fusion_atom (φ : V → HProp V) : Fusion (Atom φ) = Atom φ := by
 
 /-- The background is fixed in this distributivity law. Using unrelated
 witnesses for its different occurrences would lose cross-pairs. -/
-theorem sep_sumOf [Nonempty I] (A : I → Ctx V) (T : Group (Heap V)) :
+theorem sep_sumOf [Nonempty I] (A : I → Ctx Loc) (T : Group (Heap Loc)) :
     Sep (SumOf A) (· = T) = SumOf (fun i => Sep (A i) (· = T)) := by
-  have merge (s : I → Cap V) :
+  have merge (s : I → Cap Loc) :
       tensor (Group.merge s) T = Group.merge (fun i => tensor (s i) T) := by
     apply Group.ext; intro x
     constructor
@@ -179,9 +179,9 @@ theorem sep_sumOf [Nonempty I] (A : I → Ctx V) (T : Group (Heap V)) :
 
 /-- Choose the *actual* background once, then reuse it in Input Sum.
 The final background assertion R is arbitrary. -/
-theorem Triple.independent_sum [Nonempty I] {A B : I → Ctx V}
-    (t : ∀ i (T : Group (Heap V)), Triple (Sep (A i) (· = T)) c (Sep (B i) (· = T)))
-    (R : HCtx V) : Triple (Sep (SumOf A) R) c (Sep (SumOf B) R) := by
+theorem Triple.independent_sum [Nonempty I] {A B : I → Ctx Loc}
+    (t : ∀ i (T : Group (Heap Loc)), Triple (Sep (A i) (· = T)) c (Sep (B i) (· = T)))
+    (R : HCtx Loc) : Triple (Sep (SumOf A) R) c (Sep (SumOf B) R) := by
   rintro X ⟨r,h,s,T,d,e,p,l⟩
   have u : Triple (Sep (SumOf A) (· = T)) c (Sep (SumOf B) (· = T)) := by
     rw [sep_sumOf,sep_sumOf]
@@ -190,7 +190,7 @@ theorem Triple.independent_sum [Nonempty I] {A B : I → Ctx V}
   exact ⟨o,k,v,_,f,w,q,l⟩
 
 theorem Triple.independent_fusion
-    (t : ∀ T : Group (Heap V), Triple (Sep P (· = T)) c (Sep Q (· = T))) (R : HCtx V) :
+    (t : ∀ T : Group (Heap Loc), Triple (Sep P (· = T)) c (Sep Q (· = T))) (R : HCtx Loc) :
     Triple (Sep (Fusion P) R) c (Sep (Fusion Q) R) := by
   rintro X ⟨r,h,s,T,d,e,⟨J,inst,p⟩,l⟩
   have u := Triple.independent_sum (A := fun _ : J => P) (B := fun _ => Q)
@@ -198,32 +198,51 @@ theorem Triple.independent_fusion
   obtain ⟨o,k,v,S,f,w,q,g⟩ := u.run h ⟨s,T,d,e,p,l⟩
   exact ⟨o,k,v,S,f,w,⟨J,inst,q⟩,g⟩
 
-/-- A family of single-key contributions can be read as a guarantee about
-each entire nonempty key slice. The inner fusion is needed for arbitrary Q. -/
-theorem fusion_by_key (k : V → I) (Q : Ctx V) :
-    Fusion (Both Q (Alt fun a => Upper (Atom (fun v _ => k v = a)))) =
-      AllOf (fun a => Cond (fun v _ => k v = a) (Fusion Q)) := by
+/-- A partial key can classify just a subset of the values. Nonempty
+slices alone impose no constraint on values outside that subset. -/
+theorem fusion_by_partial_key (K : Value Loc → I → Prop)
+    (unique : ∀ v i j, K v i → K v j → i = j) (Q : Ctx Loc) :
+    Fusion (Both Q (Alt fun a => Upper (Atom (fun v _ => K v a)))) =
+      Both (Upper (Atom (fun v _ => ∃ a, K v a)))
+        (AllOf fun a => Cond (fun v _ => K v a) (Fusion Q)) := by
   funext r; apply propext; constructor
-  · intro h a u part
+  · intro h
+    constructor
+    · obtain ⟨J,inst,s,rfl,g⟩ := h
+      apply upper_atom.mpr
+      rintro _ ⟨i,hx⟩
+      obtain ⟨a,u⟩ := (g i).2
+      exact ⟨a,upper_atom.mp u hx⟩
+    intro a u part
     apply fusion_iff_tests.mpr
     intro φ hit
     obtain ⟨x,hx,p⟩ := lower_upper_atom.mp hit
     obtain ⟨g,e⟩ := (part x).mp hx
-    have test : Lower (Upper (Atom (fun v f => φ v f ∧ k v = a))) r :=
+    have test : Lower (Upper (Atom (fun v f => φ v f ∧ K v a))) r :=
       lower_upper_atom.mpr ⟨x,g,p,e⟩
     obtain ⟨s,d,⟨q,b,t⟩,w⟩ := fusion_iff_tests.mp h _ test
     obtain ⟨y,hy,m,n⟩ := lower_upper_atom.mp w
-    have eq : b = a := (show k y.1 = b from upper_atom.mp t hy).symm.trans n
+    have eq := unique y.1 b a (upper_atom.mp t hy) n
     subst b
     exact ⟨s,fun z hz => (part z).mpr ⟨d hz,upper_atom.mp t hz⟩,q,
       lower_upper_atom.mpr ⟨y,hy,m⟩⟩
-  · intro h; apply fusion_iff_tests.mpr
+  · rintro ⟨domain,h⟩
+    apply fusion_iff_tests.mpr
     intro φ hit
     obtain ⟨x,hx,p⟩ := lower_upper_atom.mp hit
-    let u : Cap V := ⟨fun y => r.has y ∧ k y.1 = k x.1,x,hx,rfl⟩
-    have e := h (k x.1) u (fun _ => Iff.rfl)
-    obtain ⟨s,d,q,w⟩ := fusion_iff_tests.mp e φ (lower_upper_atom.mpr ⟨x,⟨hx,rfl⟩,p⟩)
-    exact ⟨s,fun _ b => (d b).1,⟨q,k x.1,upper_atom.mpr (fun _ b => (d b).2)⟩,w⟩
+    obtain ⟨a,hk⟩ := upper_atom.mp domain hx
+    let u : Cap Loc := ⟨fun y => r.has y ∧ K y.1 a,x,hx,hk⟩
+    have e := h a u (fun _ => Iff.rfl)
+    obtain ⟨s,d,q,w⟩ := fusion_iff_tests.mp e φ (lower_upper_atom.mpr ⟨x,⟨hx,hk⟩,p⟩)
+    exact ⟨s,fun _ b => (d b).1,⟨q,a,upper_atom.mpr (fun _ b => (d b).2)⟩,w⟩
+
+/-- A total key discharges the coverage premise for free. -/
+theorem fusion_by_key (k : Value Loc → I) (Q : Ctx Loc) :
+    Fusion (Both Q (Alt fun a => Upper (Atom (fun v _ => k v = a)))) =
+      AllOf (fun a => Cond (fun v _ => k v = a) (Fusion Q)) := by
+  rw [fusion_by_partial_key (fun v a => k v = a) (fun _ _ _ e f => e.symm.trans f)]
+  funext r; apply propext
+  exact ⟨fun h => h.2,fun h => ⟨upper_atom.mpr (fun _ _ => ⟨_,rfl⟩),h⟩⟩
 
 end
 end CSL

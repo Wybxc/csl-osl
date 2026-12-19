@@ -5,11 +5,11 @@ to universal triples without changing the semantics of Triple. -/
 namespace CSL
 noncomputable section
 open Classical
-variable {V : Type} [Space V] {P Q : Ctx V} {c : Comp V}
+variable {Loc : Type} [InfiniteLoc Loc] {P Q : Ctx Loc} {c : Comp Loc}
 
 /-- Choose a specified address when it is free. Otherwise all fresh addresses
 remain available, making the policy total on *every* finite heap. -/
-def prefer (pick : Heap V → Loc V) : Allocator V where
+def prefer (pick : Heap Loc → Loc) : Allocator Loc where
   offers h p := if h.get (pick h) = none then p = pick h else h.get p = none
   ready h := by
     by_cases b : h.get (pick h) = none
@@ -21,14 +21,14 @@ def prefer (pick : Heap V → Loc V) : Allocator V where
     · rintro rfl; assumption
     · exact id
 
-@[simp] theorem prefer_free {pick : Heap V → Loc V} {h : Heap V}
-    (e : h.get (pick h) = none) (p : Loc V) :
+@[simp] theorem prefer_free {pick : Heap Loc → Loc} {h : Heap Loc}
+    (e : h.get (pick h) = none) (p : Loc) :
     (prefer pick).offers h p ↔ p = pick h := by simp [prefer,e]
 
-def fixed (a : Allocator V) (r : Cap V) : Collect V :=
+def fixed (a : Allocator Loc) (r : Cap Loc) : Collect Loc :=
   fun b z => b = a ∧ ∃ x, r.has x ∧ z = some x
 
-theorem fixed_sees (a : Allocator V) (r : Cap V) : Sees (fixed a r) r := by
+theorem fixed_sees (a : Allocator Loc) (r : Cap Loc) : Sees (fixed a r) r := by
   constructor
   · rintro ⟨_,_,_,_,b⟩; contradiction
   · intro x
@@ -38,8 +38,8 @@ theorem fixed_sees (a : Allocator V) (r : Cap V) : Sees (fixed a r) r := by
       exact hy
     · exact fun h => ⟨a,rfl,x,h,rfl⟩
 
-theorem fixed_exit {a : Allocator V} {r s : Cap V}
-    (h : Sees (extend c (fixed a r)) s) (y : Row V) :
+theorem fixed_exit {a : Allocator Loc} {r s : Cap Loc}
+    (h : Sees (extend c (fixed a r)) s) (y : Row Loc) :
     s.has y ↔ ∃ x, r.has x ∧ c x a (some y) := by
   rw [exit_iff h]
   constructor
@@ -50,7 +50,7 @@ theorem fixed_exit {a : Allocator V} {r s : Cap V}
     exact ⟨a,x,⟨rfl,x,hx,rfl⟩,b⟩
 
 /-- A single starting state can be tested under any particular allocator. -/
-theorem Triple.test (t : Triple P c Q) (a : Allocator V) (x : Row V)
+theorem Triple.test (t : Triple P c Q) (a : Allocator Loc) (x : Row Loc)
     (p : P (Group.one x)) :
     ∃ s, Represents (c x a) s ∧ Q s := by
   obtain ⟨s,h,q⟩ := t.run (fixed_sees a _) p
@@ -58,7 +58,7 @@ theorem Triple.test (t : Triple P c Q) (a : Allocator V) (x : Row V)
   intro y; rw [fixed_exit h]
   exact ⟨fun z => ⟨x,rfl,z⟩,by rintro ⟨_,rfl,z⟩; exact z⟩
 
-theorem Triple.force {x y : Row V} (t : Triple P c Q) (a : Allocator V)
+theorem Triple.force {x y : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
     (p : P (Group.one x)) (eval : ∀ z, c x a z ↔ z = some y) :
     Q (Group.one y) := by
   obtain ⟨s,h,q⟩ := t.test a x p
@@ -68,7 +68,7 @@ theorem Triple.force {x y : Row V} (t : Triple P c Q) (a : Allocator V)
     exact Option.some.injEq _ _ |>.to_iff
   exact e ▸ q
 
-theorem Triple.progress {x : Row V} (t : Triple P c Q) (a : Allocator V)
+theorem Triple.progress {x : Row Loc} (t : Triple P c Q) (a : Allocator Loc)
     (p : P (Group.one x)) : ∃ y, c x a (some y) := by
   obtain ⟨s,h,_⟩ := t.test a x p
   obtain ⟨y,hy⟩ := s.live

@@ -42,90 +42,90 @@ instance : LawfulMonad Outcome := by
       · exact .inr ⟨y, .inr ⟨x, hx, hk⟩, hl⟩
 end Outcome
 
-abbrev Row (V : Type) [Space V] := V × Heap V
-abbrev Collect (V : Type) [Space V] := ReaderT (Allocator V) Outcome (Row V)
-abbrev Comp (V : Type) [Space V] := Row V → Collect V
-variable {V : Type} [Space V] {I : Type}
+abbrev Row (Loc : Type) [InfiniteLoc Loc] := Value Loc × Heap Loc
+abbrev Collect (Loc : Type) [InfiniteLoc Loc] := ReaderT (Allocator Loc) Outcome (Row Loc)
+abbrev Comp (Loc : Type) [InfiniteLoc Loc] := Row Loc → Collect Loc
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type}
 
-def observe (X : Collect V) : Outcome (Row V) := fun z => ∃ a, X a z
+def observe (X : Collect Loc) : Outcome (Row Loc) := fun z => ∃ a, X a z
 
-def extend (c : Comp V) (X : Collect V) : Collect V := X >>= c
-def seq (c k : Comp V) : Comp V := fun x => extend k (c x)
+def extend (c : Comp Loc) (X : Collect Loc) : Collect Loc := X >>= c
+def seq (c k : Comp Loc) : Comp Loc := fun x => extend k (c x)
 infixl:55 " ;; " => CSL.seq
 
-theorem extend_apply (c : Comp V) (X : Collect V) (a : Allocator V) :
+theorem extend_apply (c : Comp Loc) (X : Collect Loc) (a : Allocator Loc) :
     extend c X a = (X a >>= fun x => c x a) := rfl
-theorem extend_seq (c k : Comp V) (X : Collect V) :
+theorem extend_seq (c k : Comp Loc) (X : Collect Loc) :
     extend (c ;; k) X = extend k (extend c X) := (bind_assoc ..).symm
-theorem seq_assoc (c k l : Comp V) : (c ;; k) ;; l = c ;; (k ;; l) :=
+theorem seq_assoc (c k l : Comp Loc) : (c ;; k) ;; l = c ;; (k ;; l) :=
   funext fun x => (extend_seq k l (c x)).symm
 
-def bottom : Comp V := fun _ _ _ => False
-def ret (e : V → V) : Comp V := fun x => pure (e x.1, x.2)
-def constVal (w : V) : Comp V := ret fun _ => w
-def choice (c : I → Comp V) : Comp V := fun x a z => ∃ i, c i x a z
-def input (k : V → Comp V) : Comp V := fun x => k x.1 x
-def noArg (c : Comp V) := ∀ (v w : V) h, c (v,h) = c (w,h)
+def bottom : Comp Loc := fun _ _ _ => False
+def ret (e : Value Loc → Value Loc) : Comp Loc := fun x => pure (e x.1, x.2)
+def constVal (w : Value Loc) : Comp Loc := ret fun _ => w
+def choice (c : I → Comp Loc) : Comp Loc := fun x a z => ∃ i, c i x a z
+def input (k : Value Loc → Comp Loc) : Comp Loc := fun x => k x.1 x
+def noArg (c : Comp Loc) := ∀ (v w : Value Loc) h, c (v,h) = c (w,h)
 
-def alloc (w : V) : Comp V := fun x a z =>
-  ∃ p, a.offers x.2 p ∧ z = some (p.val, x.2.put p (some w))
+def alloc (w : Value Loc) : Comp Loc := fun x a z =>
+  ∃ p, a.offers x.2 p ∧ z = some (Value.loc p, x.2.put p (some w))
 
-open Classical in
-/-- All object-level operands are ordinary values. An ill-typed address
-and a missing cell both yield the singleton fault outcome. -/
-def access (p : V) (op : V → V × Option V) : Comp V := fun x _ z =>
-  if hp : Space.address p then
-    let q : Loc V := ⟨p,hp⟩
-    match x.2.get q with
-    | none => z = none
-    | some v => z = some ((op v).1, x.2.put q (op v).2)
-  else z = none
+/-- All operands are values. An invalid address and a missing cell
+both yield the singleton fault outcome. -/
+def access (p : Value Loc) (op : Value Loc → Value Loc × Option (Value Loc)) : Comp Loc :=
+  fun x _ z =>
+    match p with
+    | .loc q =>
+      match x.2.get q with
+      | none => z = none
+      | some v => z = some ((op v).1, x.2.put q (op v).2)
+    | _ => z = none
 
-def read (p : V) : Comp V := access p fun w => (w, some w)
-def write (p w : V) : Comp V := access p fun _ => (Space.unit, some w)
-def free (p : V) : Comp V := access p fun _ => (Space.unit, none)
+def read (p : Value Loc) : Comp Loc := access p fun w => (w, some w)
+def write (p w : Value Loc) : Comp Loc := access p fun _ => (Value.unit, some w)
+def free (p : Value Loc) : Comp Loc := access p fun _ => (Value.unit, none)
 
 /-- On actual locations this is the location-indexed operation, on all
 heaps and for every result, including fault. -/
-theorem access_loc (p : Loc V) (op : V → V × Option V) (v : V) (h : Heap V)
-    (a : Allocator V) (z) : access p.val op (v,h) a z ↔
+theorem access_loc (p : Loc) (op : Value Loc → Value Loc × Option (Value Loc)) (v : Value Loc) (h : Heap Loc)
+    (a : Allocator Loc) (z) : access (Value.loc p) op (v,h) a z ↔
       match h.get p with
       | none => z = none
-      | some w => z = some ((op w).1,h.put p (op w).2) := by
-  simp [access,p.property]
+      | some w => z = some ((op w).1,h.put p (op w).2) := Iff.rfl
 
-theorem access_invalid {p : V} (hp : ¬ Space.address p)
-    (op : V → V × Option V) (x : Row V) (a : Allocator V) (z) :
-    access p op x a z ↔ z = none := by simp [access,hp]
+theorem access_invalid {p : Value Loc} (hp : ¬ ∃ q, p = .loc q)
+    (op : Value Loc → Value Loc × Option (Value Loc)) (x : Row Loc) (a : Allocator Loc) (z) :
+    access p op x a z ↔ z = none := by
+  cases p <;> first | exact Iff.rfl | exact False.elim (hp ⟨_,rfl⟩)
 
-theorem access_missing {h : Heap V} {p : Loc V} (e : h.get p = none)
-    (op : V → V × Option V) (v : V) (a : Allocator V) (z) :
-    access p.val op (v,h) a z ↔ z = none := by rw [access_loc,e]
+theorem access_missing {h : Heap Loc} {p : Loc} (e : h.get p = none)
+    (op : Value Loc → Value Loc × Option (Value Loc)) (v : Value Loc) (a : Allocator Loc) (z) :
+    access (Value.loc p) op (v,h) a z ↔ z = none := by rw [access_loc,e]
 
-theorem access_hit {h : Heap V} {p : Loc V} {w : V} (e : h.get p = some w)
-    (op : V → V × Option V) (v : V) (a : Allocator V) (z) :
-    access p.val op (v,h) a z ↔ z = some ((op w).1, h.put p (op w).2) := by
+theorem access_hit {h : Heap Loc} {p : Loc} {w : Value Loc} (e : h.get p = some w)
+    (op : Value Loc → Value Loc × Option (Value Loc)) (v : Value Loc) (a : Allocator Loc) (z) :
+    access (Value.loc p) op (v,h) a z ↔ z = some ((op w).1, h.put p (op w).2) := by
   rw [access_loc,e]
 
-theorem read_hit {h : Heap V} {p : Loc V} {w : V} (e : h.get p = some w)
-    (v : V) (a : Allocator V) (z) :
-    read p.val (v,h) a z ↔ z = some (w,h) := by
+theorem read_hit {h : Heap Loc} {p : Loc} {w : Value Loc} (e : h.get p = some w)
+    (v : Value Loc) (a : Allocator Loc) (z) :
+    read (Value.loc p) (v,h) a z ↔ z = some (w,h) := by
   simp [read, access_hit e, Heap.put_same e]
 
-/-- Least class of denotations generated by the programming operations.
-There is no constructor for passing a simulation test or inspecting a policy. -/
-inductive Prog : Comp V → Prop where
+/-- Internal closure for the locality proof. Arbitrary value functions here
+are semantic tools. Public programs use the stricter HeapLang constructors. -/
+inductive Prog : Comp Loc → Prop where
   | bottom : Prog bottom
-  | ret (e : V → V) : Prog (ret e)
-  | alloc (w : V) : Prog (alloc w)
-  | read (p : V) : Prog (read p)
-  | write (p w : V) : Prog (write p w)
-  | free (p : V) : Prog (free p)
-  | seq {c k : Comp V} : Prog c → Prog k → Prog (c ;; k)
-  | choice {J : Type} [Nonempty J] {c : J → Comp V} :
+  | ret (e : Value Loc → Value Loc) : Prog (ret e)
+  | alloc (w : Value Loc) : Prog (alloc w)
+  | read (p : Value Loc) : Prog (read p)
+  | write (p w : Value Loc) : Prog (write p w)
+  | free (p : Value Loc) : Prog (free p)
+  | seq {c k : Comp Loc} : Prog c → Prog k → Prog (c ;; k)
+  | choice {J : Type} [Nonempty J] {c : J → Comp Loc} :
       (∀ j, Prog (c j)) → Prog (choice c)
-  | input {k : V → Comp V} : (∀ v, Prog (k v)) → Prog (input k)
+  | input {k : Value Loc → Comp Loc} : (∀ v, Prog (k v)) → Prog (input k)
 
-theorem Prog.constVal (w : V) : Prog (constVal w) := .ret _
+theorem Prog.constVal (w : Value Loc) : Prog (constVal w) := .ret _
 end
 end CSL

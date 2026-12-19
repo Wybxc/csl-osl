@@ -1,17 +1,17 @@
 import CSL.Loop
-import CSL.Receipt
+import CSL.HeapSyntax
 
 /-! A mailbox shared only across possible executions. There are no
 concurrent updates. A disabled input may wait forever with no ledger. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {c : Comp V} {safe keep : V → HProp V}
+variable {Loc : Type} [InfiniteLoc Loc] {c : Comp Loc} {safe keep : Value Loc → HProp Loc}
 
 /-- An exact conditional slice with separately justified nonemptiness. -/
-def Selected (safe keep : V → HProp V) (P : Ctx V) : Ctx V :=
+def Selected (safe keep : Value Loc → HProp Loc) (P : Ctx Loc) : Ctx Loc :=
   Both (Upper (Atom safe)) (Both (Lower (Upper (Atom keep))) (Cond keep P))
 
-theorem Triple.selectRows (P : Ctx V)
+theorem Triple.selectRows (P : Ctx Loc)
     (e : ∀ x, row safe x → ∀ a z, c x a z ↔ row keep x ∧ z = some x) :
     Triple (Selected safe keep P) c P := by
   rintro X ⟨r,h,b,m,u⟩
@@ -31,12 +31,11 @@ theorem Triple.selectRows (P : Ctx V)
       exact ⟨seen h hx,g⟩
 
 namespace Gate
-open Receipt
-def flagged (p : Addr) (b : Bool) : HProp Word := fun h => h.get p = some (bit b)
-def installed (p : Addr) : HProp Word := fun h => ∃ b, flagged p b h
+def flagged (p : Loc) (b : Bool) : HProp Loc := fun h => h.get p = some (.bool b)
+def installed (p : Loc) : HProp Loc := fun h => ∃ b, flagged p b h
 
 /-- The public interface speaks only about input and output assertions. -/
-structure Filter (p : Addr) (f : Comp Word) : Prop where
+structure Filter (p : Loc) (f : Comp Loc) : Prop where
   program : Prog f
   select : ∀ P, Triple (Selected (fun _ => installed p) (fun _ => flagged p true) P) f P
 

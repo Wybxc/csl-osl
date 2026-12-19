@@ -1,5 +1,5 @@
 import CSL.Fiber
-import CSL.Primitives
+import CSL.HeapSyntax
 
 /-! A replaceable submission service may report either decision with an
 arbitrary receipt number. A ledger must record the caller's request number,
@@ -8,99 +8,88 @@ namespace CSL
 noncomputable section
 namespace Receipt
 
-structure Word where
-  accepted : Bool
-  number : Nat
-deriving DecidableEq, Repr
+open HeapLang
+variable {Loc : Type} [InfiniteLoc Loc]
 
-private theorem bounded {A : Type} (f : A → Nat) (xs : List A) :
-    ∃ n, ∀ x ∈ xs, f x < n := by
-  induction xs with
-  | nil => exact ⟨0,by simp⟩
-  | cons x xs ih =>
-    obtain ⟨n,h⟩ := ih
-    refine ⟨n + f x + 1,?_⟩
-    intro y hy
-    rcases List.mem_cons.mp hy with rfl | hy
-    · omega
-    · have := h y hy; omega
+def request (n : Nat) : Value Loc := .int n
+def entry (n : Nat) (b : Bool) : Value Loc := .pair (.int n) (.bool b)
 
-instance : Space Word where
-  unit := ⟨false,0⟩
-  address v := v.accepted = false
-  fresh xs := by
-    obtain ⟨n,h⟩ := bounded (fun x => x.val.number) xs
-    let p : {x : Word // x.accepted = false} := ⟨⟨false,n⟩,rfl⟩
-    exact ⟨p,fun e => Nat.lt_irrefl n (h p e)⟩
-
-abbrev Addr := Loc Word
-def loc (n : Nat) : Addr := ⟨⟨false,n⟩,rfl⟩
-def request (n : Nat) : Word := ⟨false,n⟩
-def entry (n : Nat) (b : Bool) : Word := ⟨b,n⟩
-/-- The gate and the repeat-query client use one representation of a bit.
-Both polling implementations test the same field of Word. -/
-def bit (b : Bool) : Word := entry 0 b
-def waiting (w : Word) : Bool := !w.accepted
-
-def reports (F : HProp Word) (b : Bool) : Word → HProp Word :=
-  fun v h => v.accepted = b ∧ F h
-def replies (F : HProp Word) : Ctx Word :=
+def reports (F : HProp Loc) (b : Bool) : Value Loc → HProp Loc :=
+  fun v h => (∃ n, v = entry n b) ∧ F h
+def replies (F : HProp Loc) : Ctx Loc :=
   Plus (Upper (Atom (reports F true))) (Upper (Atom (reports F false)))
 
-theorem resource_replies (F : HProp Word) :
+theorem resource_replies (F : HProp Loc) :
     Resource F (replies emp) = replies F := by
   unfold replies reports
   rw [resource_plus,resource_empty_post,resource_empty_post]
 
 /-- The two contributions must be live. No enumeration, separation from
 the background, or stability of the receipt number is promised. -/
-structure Service (k : Comp Word) : Prop where
+structure Service (k : Comp Loc) : Prop where
   program : Prog k
   offer : ∀ n, Triple (AtRow (request n,Heap.emp)) k (replies emp)
 
-def record (j : Addr) (n : Nat) : Comp Word :=
-  input fun w => write j.val (entry n w.accepted) ;; read j.val
+def record (j : Loc) (v : Value Loc) : Comp Loc := input fun w =>
+  (Raw.letIn (Raw.store (Raw.val (.loc j))
+    (Raw.binary Value.pair (Raw.val v) (Raw.project false (Raw.val w)))) fun _ =>
+      Raw.load (Raw.val (.loc j))).run
 
-/-- Save the request number in a meta-language closure before the call.
-The result binder of the service cannot refer to the old input. -/
-def submit (k : Comp Word) (j : Addr) : Comp Word :=
-  input fun v => k ;; record j v.number
+def submit (k : Comp Loc) (j : Loc) : Comp Loc :=
+  input fun v => k ;; record j v
 
-def before (j : Addr) (old : Word) (n : Nat) : Row Word :=
+/-- The library receives exactly the request. Only the caller captures
+the ledger and the original request across the call. -/
+def client (k : Var → Expr Loc) (j : Loc) : Comp Loc :=
+  withParam (fun p x =>
+    [heap| let: out := {invoke k (var x)} in p <- (x,Snd out) ;; !p]) (.loc j)
+
+theorem client_eq (k : Var → Expr Loc) (j : Loc) :
+    client k j = submit (fromInput k) j := by
+  funext x
+  obtain ⟨v,h⟩ := x
+  change ((Raw.call (fromInput k) (fromInput_prog k) (Raw.val v)).run ;;
+    record j v) (v,h) = (fromInput k ;; record j v) (v,h)
+  rw [Raw.call_val]; rfl
+
+def before (j : Loc) (old : Value Loc) (n : Nat) : Row Loc :=
   (request n,Heap.cell j old)
-def after (j : Addr) (n : Nat) (b : Bool) : Row Word :=
+def after (j : Loc) (n : Nat) (b : Bool) : Row Loc :=
   (entry n b,Heap.cell j (entry n b))
-def logged (j : Addr) (n : Nat) : Ctx Word :=
+def logged (j : Loc) (n : Nat) : Ctx Loc :=
   Atom (fun v h => (v,h) = after j n true ∨ (v,h) = after j n false)
 
-variable {k : Comp Word}
+variable {k : Comp Loc}
 
-theorem Service.submitProg (h : Service k) (j : Addr) : Prog (submit k j) :=
-  .input fun _ => .seq h.program (.input fun _ => .seq (.write _ _) (.read _))
+theorem Service.submitProg (h : Service k) (j : Loc) : Prog (submit k j) :=
+  .input fun _ => .seq h.program (.input fun _ => Raw.Expr.program _)
 
-theorem Service.framed (h : Service k) (j : Addr) (old : Word) (n : Nat) :
-    Triple (AtRow (before j old n)) k (replies (pt j.val old)) := by
+theorem Service.framed (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
+    Triple (AtRow (before j old n)) k (replies (pt (Value.loc j) old)) := by
   rw [← resource_replies,pt_loc]
   exact ((h.offer n).frame h.program (· = Heap.cell j old)).strengthen
     (attach_empty (request n) (Heap.cell j old))
 
-theorem record_one (j : Addr) (old : Word) (n : Nat) (b : Bool) :
-    Triple (Upper (Atom (reports (pt j.val old) b))) (record j n) (AtRow (after j n b)) := by
+theorem record_one (j : Loc) (old : Value Loc) (n : Nat) (b : Bool) :
+    Triple (Upper (Atom (reports (pt (Value.loc j) old) b))) (record j (request n)) (AtRow (after j n b)) := by
   rw [pt_loc]
   apply Triple.only (q := fun v h => (v,h) = after j n b) _ (fun _ e => e)
   apply Triple.rows
   rintro ⟨w,f⟩ ⟨e,g⟩
-  change w.accepted = b at e
+  change ∃ m, w = entry m b at e
+  obtain ⟨m,rfl⟩ := e
   change f = Heap.cell j old at g
-  subst f; subst b
+  subst f
   unfold record
   apply Triple.dispatch
-  have t := (Triple.write j.val old (entry n w.accepted) w).bind (Triple.read j.val _ _)
+  simp only [entry,Raw.project_pair,Bool.false_eq_true,↓reduceIte,Raw.binary_val,
+    Raw.seq_run,Raw.store_val,Raw.load_val]
+  have t := (Triple.write (.loc j) old (entry n b) (entry m b)).bind (Triple.read (.loc j) _ _)
   rw [atom_cell,atom_cell] at t
   exact t.eachOut rfl
 
 /-- Client proof using only the public service contract. -/
-theorem Service.client (h : Service k) (j : Addr) (old : Word) (n : Nat) :
+theorem Service.client (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
     Triple (AtRow (before j old n)) (submit k j) (logged j n) := by
   unfold submit before
   apply Triple.dispatch
@@ -110,19 +99,19 @@ theorem Service.client (h : Service k) (j : Addr) (old : Word) (n : Nat) :
 
 /-- Any heap group can remain in the caller's hands. The observable receipt
 number has already been replaced by the saved request number. -/
-theorem Service.isolated (h : Service k) (j : Addr) (old : Word) (n : Nat) (R : HCtx Word) :
+theorem Service.isolated (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) (R : HCtx Loc) :
     Triple (Sep (AtRow (before j old n)) R) (submit k j) (Sep (logged j n) R) :=
   (h.client j old n).independent (h.submitProg j) (tight_atom _) R
 
 /-- A cover can repeat request numbers and choose different previous
 ledger contents. The exact final relation forgets both multiplicities. -/
-def requests {I : Type} (j : Addr) (old : I → Word) (n : I → Nat) : Ctx Word :=
+def requests {I : Type} (j : Loc) (old : I → Value Loc) (n : I → Nat) : Ctx Loc :=
   Atom (fun v h => ∃ i, (v,h) = before j (old i) (n i))
-def decisions {I : Type} (j : Addr) (n : I → Nat) : Ctx Word :=
+def decisions {I : Type} (j : Loc) (n : I → Nat) : Ctx Loc :=
   Atom (fun v h => ∃ i, (v,h) = after j (n i) true ∨ (v,h) = after j (n i) false)
 
 theorem Service.batch {I : Type} [Nonempty I] (h : Service k)
-    (j : Addr) (old : I → Word) (n : I → Nat) :
+    (j : Loc) (old : I → Value Loc) (n : I → Nat) :
     Triple (requests j old n) (submit k j) (decisions j n) := by
   refine (Triple.sumOf (fun i => h.client j (old i) (n i))).consequence ?_ ?_
   · intro r p
@@ -130,8 +119,8 @@ theorem Service.batch {I : Type} [Nonempty I] (h : Service k)
   · rintro _ ⟨s,rfl,e⟩ y
     exact exists_congr fun i => e i y
 
-theorem Service.batch_isolated {I : Type} [Nonempty I] (h : Service k) (j : Addr)
-    (old : I → Word) (n : I → Nat) (R : HCtx Word) :
+theorem Service.batch_isolated {I : Type} [Nonempty I] (h : Service k) (j : Loc)
+    (old : I → Value Loc) (n : I → Nat) (R : HCtx Loc) :
     Triple (Sep (requests j old n) R) (submit k j) (Sep (decisions j n) R) :=
   (h.batch j old n).independent (h.submitProg j) (tight_atom _) R
 

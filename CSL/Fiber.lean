@@ -5,32 +5,32 @@ import CSL.Rules
 entire background with any nonempty subfamily. No uniqueness of splitting. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {I : Type} {c : Comp V}
-  {P Q D : Ctx V} {R : HCtx V} {T S : Group (Heap V)}
-  {r u : Cap V} {Z : Table V}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {c : Comp Loc}
+  {P Q D : Ctx Loc} {R : HCtx Loc} {T S : Group (Heap Loc)}
+  {r u : Cap Loc} {Z : Table Loc}
 
-def Tight (Q : Ctx V) := ∀ ⦃s u⦄, Q s → Q u → s ≤ u → s = u
+def Tight (Q : Ctx Loc) := ∀ ⦃s u⦄, Q s → Q u → s ≤ u → s = u
 
-theorem tight_atom (φ : V → HProp V) : Tight (Atom φ) := by
+theorem tight_atom (φ : Value Loc → HProp Loc) : Tight (Atom φ) := by
   intro s t h g _
   exact Group.ext fun x => (h x).trans (g x).symm
 
 /-- Every selected nonempty set of backgrounds has a complete projected
 result satisfying Q. In particular all columns share one explanation. -/
-structure Columns (Q : Ctx V) (T : Group (Heap V)) (Z : Table V)
-    (r u : Cap V) : Prop where
+structure Columns (Q : Ctx Loc) (T : Group (Heap Loc)) (Z : Table Loc)
+    (r u : Cap Loc) : Prop where
   split : Splits T.has Z r u
   total : Q u
-  part : ∀ S : Group (Heap V), S ≤ T →
-    ∃ v : Cap V, Q v ∧ ∀ y, v.has y ↔ ∃ f, S.has f ∧ Z y f
+  part : ∀ S : Group (Heap Loc), S ≤ T →
+    ∃ v : Cap Loc, Q v ∧ ∀ y, v.has y ↔ ∃ f, S.has f ∧ Z y f
 
-theorem Triple.columns (t : Triple P c Q) (hc : Prog c) (T : Group (Heap V)) :
+theorem Triple.columns (t : Triple P c Q) (hc : Prog c) (T : Group (Heap Loc)) :
     Triple (Sep P (· = T)) c (fun r => ∃ Z u, Columns Q T Z r u) := by
   rintro X ⟨r,h,s,T',d,e,p,g⟩
   change T' = T at g
   subst T'; subst r
-  let A (W : Group (Heap V)) : Table V := fun x f => s.has x ∧ W.has f
-  have localIn (W : Group (Heap V)) (sub : W ≤ T) : Sees (descend X (A W)) s := by
+  let A (W : Group (Heap Loc)) : Table Loc := fun x f => s.has x ∧ W.has f
+  have localIn (W : Group (Heap Loc)) (sub : W ≤ T) : Sees (descend X (A W)) s := by
     constructor
     · rintro ⟨_,_,_,_,_,_,_,bad⟩; contradiction
     · intro x; constructor
@@ -57,7 +57,7 @@ theorem Triple.columns (t : Triple P c Q) (hc : Prog c) (T : Group (Heap V)) :
 /-- The basic fiberwise rule needs only existing public rules. The family
 can overlap. No readback test is implicit in the conclusion. -/
 theorem Triple.fiberwise [Nonempty I] (t : Triple P c Q) (hc : Prog c)
-    (B : I → Group (Heap V)) :
+    (B : I → Group (Heap Loc)) :
     Triple (Sep P (· = Group.merge B)) c
       (SumOf (fun i => Resource (B i).has Q)) := by
   refine (Triple.sumOf (A := fun i => Resource (B i).has P)
@@ -76,12 +76,12 @@ theorem Triple.fiberwise [Nonempty I] (t : Triple P c Q) (hc : Prog c)
 
 /-- A test must recognize the intended background on all permitted
 attachments, not merely on one witness for one execution. -/
-def Reads (Q : Ctx V) (T S : Group (Heap V)) (test : V → HProp V) :=
-  ∀ ⦃v : Cap V⦄, Q v → ∀ ⦃y f⦄, v.has y → T.has f → y.2.disj f →
+def Reads (Q : Ctx Loc) (T S : Group (Heap Loc)) (test : Value Loc → HProp Loc) :=
+  ∀ ⦃v : Cap Loc⦄, Q v → ∀ ⦃y f⦄, v.has y → T.has f → y.2.disj f →
     (row test (attach y f) ↔ S.has f)
 
 theorem Columns.readback (m : Columns Q T Z r u) (sub : S ≤ T)
-    {test : V → HProp V} (a : Reads Q T S test) :
+    {test : Value Loc → HProp Loc} (a : Reads Q T S test) :
     Both (Lower (Upper (Atom test))) (Cond test (Resource S.has Q)) r := by
   obtain ⟨v,q,h⟩ := m.part S sub
   have readAt (y f) (b : Z y f) :=
@@ -101,14 +101,14 @@ theorem Columns.readback (m : Columns Q T Z r u) (sub : S ≤ T)
         exact ⟨⟨y,f,b,rfl⟩,(readAt y f b).mpr hf⟩
 
 theorem Triple.readFiber (t : Triple P c Q) (hc : Prog c) (sub : S ≤ T)
-    {test : V → HProp V} (a : Reads Q T S test) :
+    {test : Value Loc → HProp Loc} (a : Reads Q T S test) :
     Triple (Sep P (· = T)) c (Both (Lower (Upper (Atom test))) (Cond test (Resource S.has Q))) := by
   apply (t.columns hc T).weaken
   rintro _ ⟨_,_,m⟩
   exact m.readback sub a
 
-theorem Columns.one (m : Columns Q T Z r u) {f : Heap V} (hf : T.has f) :
-    ∃ v : Cap V, Q v ∧ v ≤ u ∧ ∀ y, v.has y ↔ Z y f := by
+theorem Columns.one (m : Columns Q T Z r u) {f : Heap Loc} (hf : T.has f) :
+    ∃ v : Cap Loc, Q v ∧ v ≤ u ∧ ∀ y, v.has y ↔ Z y f := by
   obtain ⟨v,q,h⟩ := m.part (Group.one f) (by rintro _ rfl; exact hf)
   have e (y) : v.has y ↔ Z y f := by simpa [Group.one] using h y
   exact ⟨v,q,fun y hy => (m.split.part _).mpr ⟨f,(e y).mp hy⟩,e⟩
@@ -116,7 +116,7 @@ theorem Columns.one (m : Columns Q T Z r u) {f : Heap V} (hf : T.has f) :
 /-- A common subresult satisfying D suffices. The witness can depend on
 the whole output group but must work simultaneously for the relevant columns. -/
 theorem Columns.common (m : Columns Q T Z r u) (g : R T)
-    (shared : ∃ w : Cap V, D w ∧ ∀ ⦃y f⦄, w.has y → T.has f → Z y f) :
+    (shared : ∃ w : Cap Loc, D w ∧ ∀ ⦃y f⦄, w.has y → T.has f → Z y f) :
     Lower (Sep D R) r := by
   obtain ⟨w,h,b⟩ := shared
   refine ⟨tensor w T,?_,w,T,fun _ _ x f => (m.split.legal (b x f)).1,rfl,h,g⟩
@@ -126,7 +126,7 @@ theorem Columns.common (m : Columns Q T Z r u) (g : R T)
 /-- A contract-level sufficient condition: a witness in the total group
 which survives in every Q-subgroup. This does not assume finite backgrounds. -/
 theorem Triple.common (t : Triple P c Q) (hc : Prog c)
-    (shared : ∀ u, Q u → ∃ w : Cap V, D w ∧ ∀ v, Q v → v ≤ u → w ≤ v) (R : HCtx V) :
+    (shared : ∀ u, Q u → ∃ w : Cap Loc, D w ∧ ∀ v, Q v → v ≤ u → w ≤ v) (R : HCtx Loc) :
     Triple (Sep P R) c (Lower (Sep D R)) := by
   rintro X ⟨r,hr,s,T,d,e,p,g⟩
   obtain ⟨o,ho,Z,u,m⟩ := (t.columns hc T).run hr ⟨s,T,d,e,p,rfl⟩
@@ -152,7 +152,7 @@ theorem Columns.independent (m : Columns Q T Z r u) (tight : Tight Q)
     exact ⟨y,f,all y f hy hf,rfl⟩
 
 theorem Triple.independent (t : Triple P c Q) (hc : Prog c)
-    (tight : Tight Q) (R : HCtx V) : Triple (Sep P R) c (Sep Q R) := by
+    (tight : Tight Q) (R : HCtx Loc) : Triple (Sep P R) c (Sep Q R) := by
   rintro X ⟨r,hr,s,T,d,e,p,g⟩
   obtain ⟨o,ho,_,_,m⟩ := (t.columns hc T).run hr ⟨s,T,d,e,p,rfl⟩
   exact ⟨o,ho,m.independent tight g⟩

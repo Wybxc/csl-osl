@@ -2,12 +2,12 @@ import CSL.Triple
 
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {I : Type} {P Q W D : Ctx V} {c : Comp V}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {P Q W D : Ctx Loc} {c : Comp Loc}
 
 section Indexed
-variable [Nonempty I] {A B : I → Ctx V}
+variable [Nonempty I] {A B : I → Ctx Loc}
 
-theorem Triple.choice {k : I → Comp V} (t : ∀ i, Triple P (k i) (B i)) :
+theorem Triple.choice {k : I → Comp Loc} (t : ∀ i, Triple P (k i) (B i)) :
     Triple P (CSL.choice k) (SumOf B) := by
   rintro X ⟨r,h,p⟩
   obtain ⟨s,u⟩ := Classical.axiomOfChoice (fun i => (t i).run h p)
@@ -47,9 +47,9 @@ theorem Triple.fusion (t : Triple P c Q) : Triple (Fusion P) c (Fusion Q) := by
     (B := fun _ => Q) (fun _ => t)).run h ⟨s,e,p⟩
   exact ⟨u,k,J,l,b,w,q⟩
 
-def either (c k : Comp V) : Comp V := choice (fun b => cond b c k)
+def either (c k : Comp Loc) : Comp Loc := choice (fun b => cond b c k)
 
-theorem either_eval (c k : Comp V) (x : Row V) (a : Allocator V) (z) :
+theorem either_eval (c k : Comp Loc) (x : Row Loc) (a : Allocator Loc) (z) :
     either c k x a z ↔ c x a z ∨ k x a z := by
   constructor
   · rintro ⟨b,h⟩; cases b
@@ -59,12 +59,12 @@ theorem either_eval (c k : Comp V) (x : Row V) (a : Allocator V) (z) :
     · exact ⟨true,h⟩
     · exact ⟨false,h⟩
 
-theorem Prog.either {k : Comp V} (h : Prog c) (g : Prog k) : Prog (either c k) := by
+theorem Prog.either {k : Comp Loc} (h : Prog c) (g : Prog k) : Prog (either c k) := by
   apply Prog.choice; intro b; cases b
   · exact g
   · exact h
 
-theorem Triple.either {k : Comp V} (t : Triple P c Q) (u : Triple P k D) :
+theorem Triple.either {k : Comp Loc} (t : Triple P c Q) (u : Triple P k D) :
     Triple P (CSL.either c k) (Plus Q D) := by
   unfold Plus CSL.either
   apply Triple.choice; intro b; cases b
@@ -90,7 +90,7 @@ theorem Triple.bounds (t : Triple P c Q) (u : Triple W c D) :
     obtain ⟨y,hy⟩ := lo.live
     obtain ⟨a,x,hx,v⟩ := (exit_iff g _).mp hy
     exact ⟨y,a,step.mpr ⟨x,restrict_sub _ _ hx,v⟩⟩
-  let out : Cap V := ⟨_,live⟩
+  let out : Cap Loc := ⟨_,live⟩
   have o : Sees (extend c X) out := ⟨safe,fun _ => Iff.rfl⟩
   exact ⟨_,o,⟨hi,exits_mono (sub_spread h b) o k,q⟩,lo,exits_mono (restrict_sub _ _) g o,z⟩
 
@@ -112,7 +112,7 @@ theorem Triple.focusLower (t : Triple P c Q)
 
 /-- Replacing code is sound when every possible execution at an input
 agrees, including all faults. Useful for value dispatch and loop unfolding. -/
-theorem Triple.congr {k : Comp V} (t : Triple P c Q)
+theorem Triple.congr {k : Comp Loc} (t : Triple P c Q)
     (e : ∀ ⦃r⦄, P r → ∀ ⦃x⦄, r.has x → c x = k x) :
     Triple P k Q := by
   rintro X ⟨r,h,p⟩
@@ -126,7 +126,7 @@ theorem Triple.congr {k : Comp V} (t : Triple P c Q)
     · rintro ⟨hx,b⟩; exact ⟨hx,by rw [e p (seen h hx)]; exact b⟩
   rw [← eq]; exact t.run h p
 
-theorem Triple.inputAt {k : V → Comp V} {v : V}
+theorem Triple.inputAt {k : Value Loc → Comp Loc} {v : Value Loc}
     (t : Triple P (k v) Q) (e : P ⊢ᶜ Upper (Atom (fun w _ => w = v))) :
     Triple P (input k) Q :=
   t.congr (by

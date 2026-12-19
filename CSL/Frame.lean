@@ -4,17 +4,17 @@ import CSL.Triple
 also support comparisons of background slices. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {P Q : Ctx V} {c : Comp V}
-  {X : Collect V} {r s u : Cap V} {Z : Table V} {F : HProp V}
+variable {Loc : Type} [InfiniteLoc Loc] {P Q : Ctx Loc} {c : Comp Loc}
+  {X : Collect Loc} {r s u : Cap Loc} {Z : Table Loc} {F : HProp Loc}
 
 /-- Push every legal source to the transformed allocator, including all
 preimages of any shared index. No allocator has to be invertible. -/
-def descend (X : Collect V) (Z : Table V) : Collect V := fun b z =>
-  ∃ a : Allocator V, ∃ x f, Z x f ∧ X a (some (attach x f)) ∧ b = a.down f ∧ z = some x
+def descend (X : Collect Loc) (Z : Table Loc) : Collect Loc := fun b z =>
+  ∃ a : Allocator Loc, ∃ x f, Z x f ∧ X a (some (attach x f)) ∧ b = a.down f ∧ z = some x
 
-theorem descend_mem (X : Collect V) (Z : Table V) (b : Allocator V) (x : Row V) :
+theorem descend_mem (X : Collect Loc) (Z : Table Loc) (b : Allocator Loc) (x : Row Loc) :
     descend X Z b (some x) ↔
-      ∃ a : Allocator V, ∃ f, Z x f ∧ X a (some (attach x f)) ∧ b = a.down f := by
+      ∃ a : Allocator Loc, ∃ f, Z x f ∧ X a (some (attach x f)) ∧ b = a.down f := by
   constructor
   · rintro ⟨a,y,f,h,u,e,v⟩
     cases Option.some.inj v
@@ -37,10 +37,10 @@ theorem descend_sees (hr : Sees X r) (d : Splits F Z r s) :
 
 /-- The particular explanation of exits induced by the input explanation.
 It is not a Cartesian product and may have several sources for one exit. -/
-def exits (c : Comp V) (X : Collect V) (Z : Table V) : Table V := fun y f =>
-  ∃ a : Allocator V, ∃ x, Z x f ∧ X a (some (attach x f)) ∧ c x (a.down f) (some y)
+def exits (c : Comp Loc) (X : Collect Loc) (Z : Table Loc) : Table Loc := fun y f =>
+  ∃ a : Allocator Loc, ∃ x, Z x f ∧ X a (some (attach x f)) ∧ c x (a.down f) (some y)
 
-theorem part_exits (hu : Sees (extend c (descend X Z)) u) (y : Row V) :
+theorem part_exits (hu : Sees (extend c (descend X Z)) u) (y : Row Loc) :
     u.has y ↔ ∃ f, exits c X Z y f := by
   rw [exit_iff hu]
   constructor
@@ -53,11 +53,11 @@ theorem part_exits (hu : Sees (extend c (descend X Z)) u) (y : Row V) :
 theorem frame_table (hc : Prog c) (hr : Sees X r) (d : Splits F Z r s)
     (hu : Sees (extend c (descend X Z)) u) :
     ∃ t, Sees (extend c X) t ∧ Splits F (exits c X Z) t u := by
-  have sim (a : Allocator V) (x : Row V) (f : Heap V)
+  have sim (a : Allocator Loc) (x : Row Loc) (f : Heap Loc)
       (z : Z x f) (h : X a (some (attach x f))) :=
     hc.simulates a x f (d.legal z).1
       (step_safe hu ((descend_mem ..).mpr ⟨a,f,z,h,rfl⟩))
-  let whole : Row V → Prop := fun w => ∃ y f, exits c X Z y f ∧ w = attach y f
+  let whole : Row Loc → Prop := fun w => ∃ y f, exits c X Z y f ∧ w = attach y f
   have live : ∃ w, whole w := by
     obtain ⟨y,hy⟩ := u.live
     obtain ⟨f,e⟩ := (part_exits hu _).mp hy
@@ -78,14 +78,14 @@ theorem frame_table (hc : Prog c) (hr : Sees X r) (d : Splits F Z r s)
 
 /-- Ordinary Frame for every generated program, with arbitrary postcondition.
 Neither closure under unions nor per-input progress is used. -/
-theorem Triple.frame (t : Triple P c Q) (hc : Prog c) (F : HProp V) :
+theorem Triple.frame (t : Triple P c Q) (hc : Prog c) (F : HProp Loc) :
     Triple (Resource F P) c (Resource F Q) := by
   rintro X ⟨r,hr,s,Z,d,hp⟩
   obtain ⟨u,hu,hq⟩ := t.run (descend_sees hr d) hp
   obtain ⟨v,hv,e⟩ := frame_table hc hr d hu
   exact ⟨v,hv,u,_,e,hq⟩
 
-theorem tensor_splits {T : Group (Heap V)} (d : Cross s T) :
+theorem tensor_splits {T : Group (Heap Loc)} (d : Cross s T) :
     Splits T.has (fun x f => s.has x ∧ T.has f) (tensor s T) s := by
   refine ⟨fun _ _ h => ⟨d h.1 h.2,h.2⟩,?_,?_⟩
   · intro z; simp only [tensor, and_assoc]
@@ -97,7 +97,7 @@ theorem tensor_splits {T : Group (Heap V)} (d : Cross s T) :
 
 /-- For an upper bound on an atom, the resource action is precisely
 ordinary heap separation inside the atom. The value is unchanged. -/
-theorem resource_upper_atom (F : HProp V) (φ : V → HProp V) :
+theorem resource_upper_atom (F : HProp Loc) (φ : Value Loc → HProp Loc) :
     Resource F (Upper (Atom φ)) = Upper (Atom (fun v => hsep (φ v) F)) := by
   funext r; apply propext
   rw [upper_atom]
@@ -106,9 +106,9 @@ theorem resource_upper_atom (F : HProp V) (φ : V → HProp V) :
     obtain ⟨x,f,b,rfl⟩ := (d.whole z).mp hz
     exact ⟨x.2,f,(d.legal b).1,rfl,upper_atom.mp h ((d.part _).mpr ⟨f,b⟩),(d.legal b).2⟩
   · intro e
-    let Z : Table V := fun x f =>
+    let Z : Table Loc := fun x f =>
       x.2.disj f ∧ F f ∧ row φ x ∧ r.has (attach x f)
-    have split (z : Row V) (hz : r.has z) : ∃ x f, Z x f ∧ z = attach x f := by
+    have split (z : Row Loc) (hz : r.has z) : ∃ x f, Z x f ∧ z = attach x f := by
       obtain ⟨v,h⟩ := z
       obtain ⟨l,f,d,eq,t,b⟩ := e hz
       change h = l.join f at eq
@@ -121,7 +121,7 @@ theorem resource_upper_atom (F : HProp V) (φ : V → HProp V) :
     · intro w; exact ⟨split w,by rintro ⟨_,_,a,rfl⟩; exact a.2.2.2⟩
     · rintro _ ⟨_,a⟩; exact a.2.2.1
 
-theorem resource_emp (P : Ctx V) : Resource emp P = P := by
+theorem resource_emp (P : Ctx Loc) : Resource emp P = P := by
   funext r; apply propext; constructor
   · rintro ⟨s,Z,d,p⟩
     have eq : r = s := by
@@ -143,7 +143,7 @@ theorem resource_emp (P : Ctx V) : Resource emp P = P := by
       · rintro ⟨y,_,⟨hy,rfl⟩,rfl⟩; simpa [attach]
     · intro x; simp
 
-theorem resource_fixed {f : Heap V} {r : Cap V} :
+theorem resource_fixed {f : Heap Loc} {r : Cap Loc} :
     Resource (fun g => g = f) P r ↔
       ∃ s, P s ∧ (∀ ⦃z⦄, s.has z → z.2.disj f) ∧ r = s.image (fun z => attach z f) := by
   constructor
@@ -169,7 +169,7 @@ theorem resource_fixed {f : Heap V} {r : Cap V} :
       · rintro ⟨x,_,⟨h,rfl⟩,rfl⟩; exact ⟨x,h,rfl⟩
     · intro x; simp
 
-theorem attach_empty (v : V) (f : Heap V) :
+theorem attach_empty (v : Value Loc) (f : Heap Loc) :
     AtRow (v,f) ⊢ᶜ Resource (fun g => g = f) (AtRow (v,Heap.emp)) := by
   intro r h
   apply resource_fixed.mpr
@@ -179,19 +179,19 @@ theorem attach_empty (v : V) (f : Heap V) :
 
 /-- The same local row may belong to several contributions. Restrict all
 its splits in one direction and merge the witnesses in the other. -/
-theorem resource_sumOf {I : Type} [Nonempty I] (F : HProp V) (A : I → Ctx V) :
+theorem resource_sumOf {I : Type} [Nonempty I] (F : HProp Loc) (A : I → Ctx Loc) :
     Resource F (SumOf A) = SumOf (fun i => Resource F (A i)) := by
   funext r; apply propext
   constructor
   · rintro ⟨_,Z,d,s,rfl,p⟩
-    let B (i : I) : Table V := fun x f => (s i).has x ∧ Z x f
+    let B (i : I) : Table Loc := fun x f => (s i).has x ∧ Z x f
     have src (i : I) (x) : (s i).has x ↔ ∃ f, B i x f := by
       constructor
       · intro hx
         obtain ⟨f,hf⟩ := (d.part x).mp ⟨i,hx⟩
         exact ⟨f,hx,hf⟩
       · rintro ⟨_,hx,_⟩; exact hx
-    let t (i : I) : Cap V := ⟨fun w => ∃ x f, B i x f ∧ w = attach x f,by
+    let t (i : I) : Cap Loc := ⟨fun w => ∃ x f, B i x f ∧ w = attach x f,by
       obtain ⟨x,hx⟩ := (s i).live
       obtain ⟨f,b⟩ := (src i x).mp hx
       exact ⟨_,x,f,b,rfl⟩⟩
@@ -220,14 +220,14 @@ theorem resource_sumOf {I : Type} [Nonempty I] (F : HProp V) (A : I → Ctx V) :
         exact ⟨f,i,b⟩
       · rintro ⟨f,i,b⟩; exact ⟨i,((d i).1.part x).mpr ⟨f,b⟩⟩
 
-theorem resource_plus (F : HProp V) (P Q : Ctx V) :
+theorem resource_plus (F : HProp Loc) (P Q : Ctx Loc) :
     Resource F (Plus P Q) = Plus (Resource F P) (Resource F Q) := by
   unfold Plus
   rw [resource_sumOf]
   congr 1
   funext b; cases b <;> rfl
 
-theorem resource_fusion (F : HProp V) (P : Ctx V) :
+theorem resource_fusion (F : HProp Loc) (P : Ctx Loc) :
     Resource F (Fusion P) = Fusion (Resource F P) := by
   funext r; apply propext
   constructor
@@ -242,7 +242,7 @@ theorem resource_fusion (F : HProp V) (P : Ctx V) :
 
 /-- The whole group may also be the first summand. This uses overlap.
 It suffices that the second summand satisfies the same row bound. -/
-theorem plus_upper {φ : V → HProp V} (h : Q ⊢ᶜ Upper (Atom φ)) :
+theorem plus_upper {φ : Value Loc → HProp Loc} (h : Q ⊢ᶜ Upper (Atom φ)) :
     Plus (Upper (Atom φ)) Q = Both (Upper (Atom φ)) (Lower Q) := by
   funext r; apply propext; rw [plus_iff]
   constructor
@@ -256,7 +256,7 @@ theorem plus_upper {φ : V → HProp V} (h : Q ⊢ᶜ Upper (Atom φ)) :
     exact Group.ext fun _ => ⟨Or.inl,fun e => e.elim id (fun b => d b)⟩
 
 /-- A lower witness must satisfy the bound on the *same* local rows. -/
-theorem resource_bounds (F : HProp V) (φ : V → HProp V) (Q : Ctx V) :
+theorem resource_bounds (F : HProp Loc) (φ : Value Loc → HProp Loc) (Q : Ctx Loc) :
     Resource F (Both (Upper (Atom φ)) (Lower Q)) =
     Both (Resource F (Upper (Atom φ))) (Lower (Resource F (Both (Upper (Atom φ)) Q))) := by
   have e : Both (Upper (Atom φ)) (Lower Q) =
@@ -272,11 +272,11 @@ theorem resource_bounds (F : HProp V) (φ : V → HProp V) (Q : Ctx V) :
   rintro _ ⟨s,Z,d,h,_⟩; exact ⟨s,Z,d,h⟩
 
 /-- An initially empty local heap leaves the pure value test untouched. -/
-theorem resource_empty_post (F : HProp V) (p : V → Prop) :
+theorem resource_empty_post (F : HProp Loc) (p : Value Loc → Prop) :
     Resource F (Upper (Atom (fun v h => p v ∧ emp h))) =
       Upper (Atom (fun v h => p v ∧ F h)) := by
   rw [resource_upper_atom]
-  have e (v : V) : hsep (fun h => p v ∧ emp h) F = fun h => p v ∧ F h := by
+  have e (v : Value Loc) : hsep (fun h => p v ∧ emp h) F = fun h => p v ∧ F h := by
     funext h; apply propext; constructor
     · rintro ⟨l,f,_,rfl,⟨q,g⟩,b⟩
       change l = Heap.emp at g

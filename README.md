@@ -8,7 +8,7 @@ and relate results from different executions.
 
 Use Lean **4.35.0**, Lake and a POSIX shell. The toolchain is pinned in
 [lean-toolchain](lean-toolchain). There are no external Lake dependencies.
-With the pinned toolchain installed, run from the repository root:
+With the pinned toolchain installed, run both commands from the repository root.
 
 ```sh
 lake build
@@ -24,40 +24,98 @@ private declarations. It rejects dependencies on axioms outside
 source module under `CSL/` occurs in the import closure.
 [CI](.github/workflows/lean.yml) runs the same script on Linux.
 
-## Reading the proofs
+## Writing a program
 
-* [Heap](CSL/Heap.lean) and [Computation](CSL/Computation.lean) define finite heaps,
-  a read-only allocator and outcomes that can contain both normal results and
-  a fault. The empty outcome models absence of both. Addresses form an infinite
-  subset of values. Reading, writing or freeing a non-address or an absent cell
-  produces exactly the singleton fault outcome.
-* [Simulation](CSL/Simulation.lean) proves locality by induction on the
-  constructors of `Prog`. Programs are generated from primitives and composition.
-  The allocator transformation is internal to the proof.
-* [Capability](CSL/Capability.lean) and [Triple](CSL/Triple.lean) define assertions
-  and validity. `Atom` takes a value-indexed heap predicate. A triple quantifies
-  over allocator-indexed inputs. Each run keeps its allocator across calls.
-  A valid output must be fault-free and have at least one normal result across
-  the group. Individual inputs may diverge.
-* [Primitives](CSL/Primitives.lean), [Rules](CSL/Rules.lean), [Branch](CSL/Branch.lean)
-  and [Loop](CSL/Loop.lean) cover heap operations, group composition, conditional
-  execution and the union of finite loop approximations.
-* [Frame](CSL/Frame.lean) proves ordinary framing.
-  [Fiber](CSL/Fiber.lean), [Contracts](CSL/Contracts.lean) and [Blind](CSL/Blind.lean)
-  give conditions for stronger conclusions. Full independence of local results
-  and background heaps can fail for generated programs.
+Import `CSL.HeapSyntax` and open `CSL.HeapLang`. The following example is
+the source of the [batch counter](CSL/Drain.lean). The input is the caller's
+pointer. Every guard, including the final false test, updates that cell.
+
+```lean
+import CSL.HeapSyntax
+open CSL CSL.HeapLang
+
+noncomputable def drain {Loc : Type} [InfiniteLoc Loc] : Comp Loc :=
+  fromInput fun p =>
+    [heap| let: q := ref #0 in
+      (while: (let: n := !p in p <- (n - #1) ;; (#0 < n)) do q <- (!q + #1)) ;;
+      let: total := !q in Free q ;; total]
+```
+
+Starting with a single cell containing a natural number `n`, the program
+returns `n`, leaves the cell at `-1`, and releases the private counter.
+The proof covers all allocator choices. It also proves a full product
+frame for this contract.
+
+* A [value](CSL/Heap.lean) is unit, an integer, a Boolean, a location, or a
+  pair of values. A heap maps abstract locations to values. A location type
+  only needs a fresh identity outside any finite list. Locations can be
+  compared, stored, passed, returned and reused after release.
+* [Source expressions](CSL/HeapLang.lean) are shallow. A binder supplies a
+  symbolic variable. `let:` preserves lexical capture and `;;` discards the
+  first result. Use `fromInput` for the input, `withParam` for an extra
+  explicit argument, and `invoke` to call a separately defined unary library
+  in its own scope. Use `choose` or `choices` for nondeterminism.
+* [Notation](CSL/HeapSyntax.lean) includes integer literals and parameters,
+  `#true`, `#false`, `#()`, pairs, `Fst`, `Snd`, `ref`, `!`, `<-`, `Free`,
+  equality, arithmetic, comparisons, conditionals and loops. Braces splice
+  expressions. Binary operands, including pairs and stores, evaluate right
+  to left. A non-Boolean condition faults. A false loop test returns unit.
+  [Tests](CSL/SurfaceTests.lean) distinguish these choices by their effects.
+* This first-order sequential notation is inspired by HeapLang. It retains
+  CSL-OSL allocation and reuse. There is no concurrency, probabilistic
+  interpretation, object-level function space or general recursion interface.
+
+## What the proofs cover
+
+[Computation](CSL/Computation.lean) uses a read-only allocator over a set
+of normal outcomes and possible fault. The empty outcome represents
+absence of both. An invalid pointer or missing cell gives exactly the
+singleton fault. The allocator returns only fresh locations.
+
+There are two distinct construction proofs.
+
+1. `Prog` is the internal closure used by [local simulation](CSL/Simulation.lean).
+   Semantic helpers such as arbitrary `ret`, `input`, value guards and
+   `HeapLang.Raw` support reasoning about denotations. A proof of `Prog`
+   alone does not establish source expressibility.
+2. The public [expression constructors](CSL/HeapLang.lean) generate families
+   of denotations over lexical environments. They never pass a runtime
+   value to a host continuation. [Renaming](CSL/Renaming.lean) proves that
+   swapping locations consistently in parameters, nested pairs, heaps and
+   the policy transports the entire outcome, including faults.
+   [Opacity](CSL/Opacity.lean) rules out extracting a nonconstant integer,
+   bit or receipt number from a singleton first allocation offer.
+   This property is proved by construction. It is not an admission test.
+
+[Capability](CSL/Capability.lean) and [Triple](CSL/Triple.lean) interpret
+assertions on nonempty visible groups. Each run keeps the same allocator
+across calls. A triple requires safety and at least one normal result
+across the group. Individual inputs may diverge. See [primitives](CSL/Primitives.lean),
+[group rules](CSL/Rules.lean), [branches](CSL/Branch.lean), the
+[value iterator](CSL/Loop.lean) and the [effectful loop](CSL/HeapWhile.lean)
+with its least fixed point proof.
+
+[Ordinary frame](CSL/Frame.lean) follows from local simulation.
+[Columns](CSL/Fiber.lean), [auxiliary contracts](CSL/Contracts.lean) and
+[allocator independence](CSL/Blind.lean) support stronger conclusions.
 
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
 | --- | --- |
-| Can a ledger client replace a service that allocates a temporary buffer? | [Receipt](CSL/Receipt.lean), [ReceiptCases](CSL/ReceiptCases.lean), [Lifecycle](CSL/Lifecycle.lean) |
-| Can a queue that blocks on some inputs still produce a complete receipt group? | [Loop](CSL/Loop.lean), [Queue](CSL/Queue.lean), [QueueCases](CSL/QueueCases.lean) |
-| Which inputs to a filter, a wait loop and submission must have a ledger? | [Gate](CSL/Gate.lean), [Relay](CSL/Relay.lean), [RelayCases](CSL/RelayCases.lean) |
-| Does each published number have both decisions, even when numbering policies collide? | [Numbering](CSL/Numbering.lean), [NumberingCases](CSL/NumberingCases.lean) |
-| Can two services satisfy the same one-call triples and behave differently on repeated calls? | [Cut](CSL/Cut.lean), [Requery](CSL/Requery.lean), [PolicyPairs](CSL/PolicyPairs.lean) |
+| Can a ledger use different receipt services? | [Lexical client and contract](CSL/Receipt.lean), [implementations](CSL/ReceiptCases.lean) |
+| Which decision sets survive numbering collisions? | [Numbering](CSL/Numbering.lean), [partial keys and copying](CSL/NumberingCases.lean) |
+| How does unbounded external input differ from internal choice? | [Polling contracts](CSL/Queue.lean), [exact bounds](CSL/QueueCases.lean) |
+| When can a disabled lane lack a ledger? | [Filters](CSL/GateCases.lean), [relay](CSL/Relay.lean), [two stacks](CSL/RelayCases.lean) |
+| What does a retained pointer reveal after release? | [Lifetime](CSL/Lifecycle.lean), [common and independent frames](CSL/FrameCases.lean) |
+| Can identical one-call theories fail to support replacement? | [Intermediate assertions](CSL/Cut.lean), [reuse test](CSL/Requery.lean), [policy pairs](CSL/PolicyPairs.lean) |
 
-[Boundaries](CSL/Boundaries.lean) and [Regression](CSL/Regression.lean) check
-unsound rule variants, assertion interfaces, dangling reads and mixed outcomes.
-The development uses semantic predicates and denotational programs. It does not
-assume that the assertions are decidable or that every semantic arrow is a program.
+The earlier model permitted numeric observations of locations.
+Those implementations have been retired. Receipt numbers now come from
+explicit data choices and waits can come from input. The current negative
+examples use only pointer identity. The generic contracts, polling iterator
+and relay composition also quantify over semantic arrows. Source-level
+claims require a source expression or a proved correspondence.
+
+[Boundaries](CSL/Boundaries.lean) and [Regression](CSL/Regression.lean)
+include failed rule variants, invalid accesses and mixed outcomes.

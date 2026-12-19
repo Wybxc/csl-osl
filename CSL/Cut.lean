@@ -5,18 +5,18 @@ All predicates in this file live in the current semantics. No new
 object-language operation or observer of the allocator is introduced. -/
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {P Q : Ctx V} {f g k : Comp V}
+variable {Loc : Type} [InfiniteLoc Loc] {P Q : Ctx Loc} {f g k : Comp Loc}
 
 /-- Exact set of publicly visible intermediate groups of the first call. -/
-def Reach (P : Ctx V) (f : Comp V) : Ctx V := fun r =>
+def Reach (P : Ctx Loc) (f : Comp Loc) : Ctx Loc := fun r =>
   ∃ X, Sat (observe X) P ∧ Sees (extend f X) r
 
-def HasCut (P : Ctx V) (f g : Comp V) (Q : Ctx V) :=
-  ∃ M : Ctx V, Triple P f M ∧ Triple M g Q
+def HasCut (P : Ctx Loc) (f g : Comp Loc) (Q : Ctx Loc) :=
+  ∃ M : Ctx Loc, Triple P f M ∧ Triple M g Q
 
 /-- The second half must be valid also on each *other* indexing of
 the same public intermediate set. Only legal, fault-free indexings count. -/
-def StableCut (P : Ctx V) (f g : Comp V) (Q : Ctx V) :=
+def StableCut (P : Ctx Loc) (f g : Comp Loc) (Q : Ctx Loc) :=
   ∀ X, Sat (observe X) P → ∀ r, Sees (extend f X) r →
     ∀ Y, Sees Y r → Sat (observe (extend g Y)) Q
 
@@ -33,11 +33,11 @@ theorem Triple.reach (t : Triple P (f ;; g) Q) : Triple P f (Reach P f) := by
     obtain ⟨z,hz⟩ := s.live
     obtain ⟨a,y,hy,_⟩ := (exit_iff h z).mp hz
     exact ⟨y,a,hy⟩
-  let r : Cap V := ⟨_,live⟩
+  let r : Cap Loc := ⟨_,live⟩
   have u : Sees (extend f X) r := ⟨safe,fun _ => Iff.rfl⟩
   exact ⟨r,u,X,p,u⟩
 
-theorem reach_le {M : Ctx V} (a : Triple P f M) : Reach P f ⊢ᶜ M := by
+theorem reach_le {M : Ctx Loc} (a : Triple P f M) : Reach P f ⊢ᶜ M := by
   rintro r ⟨X,p,h⟩
   exact (sat_iff h _).mp (a X p)
 
@@ -51,12 +51,12 @@ theorem cut_iff : HasCut P f g Q ↔ Triple P (f ;; g) Q ∧ StableCut P f g Q :
     rintro Y ⟨r,e,X,p,h⟩
     exact w X p r h Y e
 
-def Blind (g : Comp V) := ∀ x a b, g x a = g x b
+def Blind (g : Comp Loc) := ∀ x a b, g x a = g x b
 
-theorem Blind.obs (h : Blind g) {X Y : Collect V} {r : Cap V}
+theorem Blind.obs (h : Blind g) {X Y : Collect Loc} {r : Cap Loc}
     (a : Sees X r) (b : Sees Y r) :
     observe (extend g X) = observe (extend g Y) := by
-  have one {A B : Collect V} (m : Sees A r) (n : Sees B r) (z) :
+  have one {A B : Collect Loc} (m : Sees A r) (n : Sees B r) (z) :
       observe (extend g A) z → observe (extend g B) z := by
     rintro ⟨u,p⟩
     rcases (Outcome.bind_mem (A u) (fun x => g x u) z).mp p with ⟨_,bad⟩|⟨x,q,t⟩
@@ -77,11 +77,11 @@ theorem Triple.cut_of_blind (t : Triple P (f ;; g) Q) (b : Blind g) :
 /-- No assumptions about generated programs in this transfer principle.
 Each normal outcome can be replayed as a singleton by the other computation.
 The compared first computation must be safe and live per individual call. -/
-def Replay (f k : Comp V) :=
+def Replay (f k : Comp Loc) :=
   ∀ x a, (¬ f x a none) ∧ (∃ y, f x a (some y)) ∧
     ∀ y, f x a (some y) → ∃ b, ∀ z, k x b z ↔ z = some y
 
-def reindex (f k : Comp V) (X : Collect V) : Collect V := fun b z =>
+def reindex (f k : Comp Loc) (X : Collect Loc) : Collect Loc := fun b z =>
   ∃ x a y, X a (some x) ∧ f x a (some y) ∧ (∀ w, k x b w ↔ w = some y) ∧ z = some x
 
 theorem Triple.replay (t : Triple P k Q) (sim : Replay f k) : Triple P f Q := by

@@ -2,40 +2,39 @@ import CSL.Computation
 
 namespace CSL
 noncomputable section
-variable {V : Type} [Space V] {c k : Comp V}
+variable {Loc : Type} [InfiniteLoc Loc] {c k : Comp Loc}
 
-def attach (x : Row V) (f : Heap V) : Row V := (x.1, x.2.join f)
+def attach (x : Row Loc) (f : Heap Loc) : Row Loc := (x.1, x.2.join f)
 
-theorem seq_normal {x y : Row V} {a : Allocator V} :
+theorem seq_normal {x y : Row Loc} {a : Allocator Loc} :
     (c ;; k) x a (some y) ↔ ∃ t, c x a (some t) ∧ k t a (some y) :=
   Outcome.normal (c x a) (fun t => k t a) y
-theorem seq_fault {x : Row V} {a : Allocator V} :
+theorem seq_fault {x : Row Loc} {a : Allocator Loc} :
     (c ;; k) x a none ↔ c x a none ∨ ∃ t, c x a (some t) ∧ k t a none :=
   Outcome.fault (c x a) (fun t => k t a)
 
 /-- A forward simulation (including disjointness) and coverage of *every*
 global outcome, including the obligation to rule out a global fault. -/
-def Images (f : Heap V) (L G : Outcome (Row V)) :=
+def Images (f : Heap Loc) (L G : Outcome (Row Loc)) :=
   (∀ ⦃y⦄, L (some y) → y.2.disj f ∧ G (some (attach y f))) ∧
   (∀ ⦃z⦄, G z → ∃ y, L (some y) ∧ z = some (attach y f))
 
-theorem Images.safe {f : Heap V} {L G : Outcome (Row V)} (m : Images f L G) :
+theorem Images.safe {f : Heap Loc} {L G : Outcome (Row Loc)} (m : Images f L G) :
     ¬ G none := by
   intro h; obtain ⟨_, _, e⟩ := m.2 h; contradiction
 
-def Simulates (c : Comp V) :=
-  ∀ (a : Allocator V) (x : Row V) (f : Heap V), x.2.disj f → ¬ c x (a.down f) none →
+def Simulates (c : Comp Loc) :=
+  ∀ (a : Allocator Loc) (x : Row Loc) (f : Heap Loc), x.2.disj f → ¬ c x (a.down f) none →
     Images f (c x (a.down f)) (c (attach x f) a)
 
-private theorem access_sim (p : V) (op : V → V × Option V) :
+private theorem access_sim (p : Value Loc) (op : Value Loc → Value Loc × Option (Value Loc)) :
     Simulates (access p op) := by
   rintro a ⟨v,h⟩ f d safe
   change h.disj f at d
-  have hp : Space.address p := by
+  have hp : ∃ q, p = Value.loc q := by
     apply Classical.byContradiction; intro bad
     exact safe ((access_invalid bad ..).mpr rfl)
-  let q : Loc V := ⟨p,hp⟩
-  change Images f (access q.val op (v,h) (a.down f)) (access q.val op (attach (v,h) f) a)
+  obtain ⟨q,rfl⟩ := hp
   cases e : h.get q with
   | none => exact False.elim (safe ((access_missing e ..).mpr rfl))
   | some w =>
@@ -47,7 +46,7 @@ private theorem access_sim (p : V) (op : V → V × Option V) :
     · rintro _ rfl; exact ⟨d.put freeF _, rfl⟩
     · rintro _ rfl; exact ⟨_, rfl, rfl⟩
 
-private theorem alloc_sim (w : V) : Simulates (alloc w) := by
+private theorem alloc_sim (w : Value Loc) : Simulates (alloc w) := by
   intro a x f d _
   simp only [Images, alloc, attach, a.down_offers d, Option.some.injEq]
   constructor
@@ -107,7 +106,7 @@ theorem Prog.simulates (hc : Prog c) : Simulates c := by
       obtain ⟨y, hy, eq⟩ := (m i).2 hi
       exact ⟨y, ⟨i, hy⟩, eq⟩
 
-theorem Prog.local_map (hc : Prog c) (a : Allocator V) (x : Row V) (f : Heap V)
+theorem Prog.local_map (hc : Prog c) (a : Allocator Loc) (x : Row Loc) (f : Heap Loc)
     (d : x.2.disj f) (s : ¬ c x (a.down f) none) :
     c (attach x f) a = (fun y => attach y f) <$> c x (a.down f) := by
   have m := hc.simulates a x f d s
@@ -117,14 +116,14 @@ theorem Prog.local_map (hc : Prog c) (a : Allocator V) (x : Row V) (f : Heap V)
   exact ⟨fun hz => m.2 hz, by rintro ⟨y,hy,rfl⟩; exact (m.1 hy).2⟩
 
 /-- Negative control: a perfectly good Kleisli arrow that cannot be generated. -/
-theorem clear_not_prog (p : Loc V) (w : V) :
-    ¬ Prog (V := V) (fun x => pure (x.1, Heap.emp)) := by
+theorem clear_not_prog (p : Loc) (w : Value Loc) :
+    ¬ Prog (Loc := Loc) (fun x => pure (x.1, Heap.emp)) := by
   intro hc
   have m := hc.simulates Allocator.allFree (w,.emp) (.cell p w)
     (Heap.emp_disj _) (by change ¬ (none = some _); simp)
   have e : some (attach (w,Heap.emp) (Heap.cell p w)) = some (w,Heap.emp) :=
     (m.1 (y := (w,Heap.emp)) rfl).2
-  have bad := congrArg (fun y : Row V => y.2.get p) (Option.some.inj e)
+  have bad := congrArg (fun y : Row Loc => y.2.get p) (Option.some.inj e)
   simp [attach] at bad
 end
 end CSL

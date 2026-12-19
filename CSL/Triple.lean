@@ -5,30 +5,30 @@ no assumption about expressibility, no demand for progress on each row. -/
 namespace CSL
 noncomputable section
 
-variable {V : Type} [Space V] {I : Type} {X Y : Collect V}
-  {r s : Cap V} {c k : Comp V} {P P' Q Q' R : Ctx V}
+variable {Loc : Type} [InfiniteLoc Loc] {I : Type} {X Y : Collect Loc}
+  {r s : Cap Loc} {c k : Comp Loc} {P P' Q Q' R : Ctx Loc}
 
-abbrev Sees (X : Collect V) (r : Cap V) := Represents (observe X) r
+abbrev Sees (X : Collect Loc) (r : Cap Loc) := Represents (observe X) r
 
-def Triple (P : Ctx V) (c : Comp V) (Q : Ctx V) :=
-  ∀ X : Collect V, Sat (observe X) P → Sat (observe (extend c X)) Q
+def Triple (P : Ctx Loc) (c : Comp Loc) (Q : Ctx Loc) :=
+  ∀ X : Collect Loc, Sat (observe X) P → Sat (observe (extend c X)) Q
 
-theorem seen (h : Sees X r) {a : Allocator V} {x : Row V}
+theorem seen (h : Sees X r) {a : Allocator Loc} {x : Row Loc}
     (hx : X a (some x)) : r.has x := (h.mem x).mp ⟨a,hx⟩
-theorem origin (h : Sees X r) {x : Row V} (hx : r.has x) :
+theorem origin (h : Sees X r) {x : Row Loc} (hx : r.has x) :
     ∃ a, X a (some x) := (h.mem x).mpr hx
 
-theorem step {a : Allocator V} {y : Row V} :
+theorem step {a : Allocator Loc} {y : Row Loc} :
     extend c X a (some y) ↔ ∃ x, X a (some x) ∧ c x a (some y) :=
   Outcome.normal (X a) (fun x => c x a) y
 
-theorem exit_iff (h : Sees (extend c X) s) (y : Row V) :
+theorem exit_iff (h : Sees (extend c X) s) (y : Row Loc) :
     s.has y ↔ ∃ a x, X a (some x) ∧ c x a (some y) := by
   rw [← h.mem]
   exact exists_congr fun _ => step
 
-theorem step_safe (h : Sees (extend c X) s) {a : Allocator V}
-    {x : Row V} (hx : X a (some x)) : ¬ c x a none :=
+theorem step_safe (h : Sees (extend c X) s) {a : Allocator Loc}
+    {x : Row Loc} (hx : X a (some x)) : ¬ c x a none :=
   fun e => h.safe ⟨a,(Outcome.fault (X a) (fun t => c t a)).mpr (.inr ⟨x,hx,e⟩)⟩
 
 theorem safe_extend (h : Sees X r)
@@ -49,19 +49,19 @@ theorem sees_extend (h : Sees X r)
 
 /-- Useful for tests and for extending a visible group without losing any
 original policy/row incidence. It is not used as a replacement for arbitrary X. -/
-def spread (r : Cap V) : Collect V := fun _ z => ∃ x, r.has x ∧ z = some x
+def spread (r : Cap Loc) : Collect Loc := fun _ z => ∃ x, r.has x ∧ z = some x
 
-theorem spread_sees (r : Cap V) : Sees (spread r) r := by
+theorem spread_sees (r : Cap Loc) : Sees (spread r) r := by
   constructor
   · rintro ⟨_,_,_,e⟩; contradiction
   · intro x; constructor
     · rintro ⟨_,y,h,e⟩; exact (Option.some.inj e).symm ▸ h
     · exact fun hx => ⟨Allocator.allFree,x,hx,rfl⟩
 
-def restrict (X : Collect V) (s : Cap V) : Collect V :=
+def restrict (X : Collect Loc) (s : Cap Loc) : Collect Loc :=
   fun a z => ∃ x, X a (some x) ∧ s.has x ∧ z = some x
 
-@[simp] theorem restrict_mem (X : Collect V) (s : Cap V) (a : Allocator V) (x : Row V) :
+@[simp] theorem restrict_mem (X : Collect Loc) (s : Cap Loc) (a : Allocator Loc) (x : Row Loc) :
     restrict X s a (some x) ↔ X a (some x) ∧ s.has x := by
   simp [restrict]
 
@@ -74,9 +74,9 @@ theorem restrict_sees (h : Sees X r) (sub : s ≤ r) : Sees (restrict X s) s := 
       obtain ⟨a,ha⟩ := origin h (sub hx)
       exact ⟨a,(restrict_mem ..).mpr ⟨ha,hx⟩⟩
 
-def SubRuns (X Y : Collect V) := ∀ ⦃a x⦄, X a (some x) → Y a (some x)
+def SubRuns (X Y : Collect Loc) := ∀ ⦃a x⦄, X a (some x) → Y a (some x)
 
-theorem restrict_sub (X : Collect V) (s : Cap V) : SubRuns (restrict X s) X :=
+theorem restrict_sub (X : Collect Loc) (s : Cap Loc) : SubRuns (restrict X s) X :=
   fun _ _ h => ((restrict_mem ..).mp h).1
 
 theorem sub_spread (h : Sees X r) (sub : r ≤ s) : SubRuns X (spread s) :=
@@ -112,12 +112,12 @@ theorem Triple.both (t : Triple P c Q) (u : Triple P c R) : Triple P c (Both Q R
   obtain ⟨s,k,q⟩ := t X h
   exact ⟨s,k,q,(sat_iff k _).mp (u X h)⟩
 
-theorem Triple.alt {A : I → Ctx V} (t : ∀ i, Triple (A i) c Q) :
+theorem Triple.alt {A : I → Ctx Loc} (t : ∀ i, Triple (A i) c Q) :
     Triple (Alt A) c Q := by
   rintro X ⟨r,h,i,p⟩
   exact (t i).run h p
 
-theorem Triple.allOf [Nonempty I] {B : I → Ctx V} (t : ∀ i, Triple P c (B i)) :
+theorem Triple.allOf [Nonempty I] {B : I → Ctx Loc} (t : ∀ i, Triple P c (B i)) :
     Triple P c (AllOf B) := by
   intro X h
   obtain ⟨i⟩ := ‹Nonempty I›
@@ -125,7 +125,7 @@ theorem Triple.allOf [Nonempty I] {B : I → Ctx V} (t : ∀ i, Triple P c (B i)
   exact ⟨s,k,fun j => (sat_iff k _).mp (t j X h)⟩
 
 /-- Deterministic on the precondition. The postcondition sees the direct image. -/
-theorem Triple.image (f : Row V → Row V)
+theorem Triple.image (f : Row Loc → Row Loc)
     (eval : ∀ ⦃r⦄, P r → ∀ ⦃x⦄, r.has x → ∀ a z, c x a z ↔ z = some (f x))
     (post : ∀ ⦃r⦄, P r → Q (r.image f)) : Triple P c Q := by
   rintro X ⟨r,h,p⟩
@@ -140,12 +140,12 @@ theorem Triple.image (f : Row V → Row V)
     · rintro ⟨a,x,hx,b⟩
       exact ⟨x,seen h hx,Option.some.inj ((eval p (seen h hx) a _).mp b)⟩
 
-theorem Triple.ret (e : V → V)
+theorem Triple.ret (e : Value Loc → Value Loc)
     (post : ∀ ⦃r⦄, P r → Q (r.image fun x => (e x.1,x.2))) :
     Triple P (CSL.ret e) Q :=
   Triple.image _ (fun _ _ _ _ _ _ => Iff.rfl) post
 
-theorem Triple.identity (P : Ctx V) : Triple P (CSL.ret id) P := by
+theorem Triple.identity (P : Ctx Loc) : Triple P (CSL.ret id) P := by
   apply Triple.ret
   intro r p
   have e : r.image (fun x => (id x.1, x.2)) = r := by
@@ -154,12 +154,12 @@ theorem Triple.identity (P : Ctx V) : Triple P (CSL.ret id) P := by
 
 /-- Convenient sufficient rule for a total primitive. General triples need
 only collective progress, as witnessed by the later examples. -/
-theorem Triple.each {p q : V → HProp V}
+theorem Triple.each {p q : Value Loc → HProp Loc}
     (eval : ∀ x, row p x → ∀ a, (¬ c x a none) ∧ (∃ y, c x a (some y)) ∧
       ∀ y, c x a (some y) → row q y) : Triple (Upper (Atom p)) c (Upper (Atom q)) := by
   rintro X ⟨r,h,hp⟩
   have hp := upper_atom.mp hp
-  let out : Row V → Prop := fun y => ∃ a x, X a (some x) ∧ c x a (some y)
+  let out : Row Loc → Prop := fun y => ∃ a x, X a (some x) ∧ c x a (some y)
   have live : ∃ y, out y := by
     obtain ⟨x,u⟩ := r.live
     obtain ⟨a,hx⟩ := origin h u

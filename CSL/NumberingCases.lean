@@ -7,37 +7,42 @@ per request. These proofs use actual generated library calls. -/
 namespace CSL.Numbering
 noncomputable section
 open Receipt
-variable {k : Comp Word}
+variable {Loc : Type} [InfiniteLoc Loc] {k : Comp Loc}
 
-theorem single (j : Addr) (w : Word) (n : Nat) :
+theorem single (j : Loc) (w : Value Loc) (n : Nat) :
     pending j (Group.one (before j w n)) :=
   ⟨n,into_fusion _ ⟨w,fun _ => Iff.rfl⟩⟩
 
-theorem assign_batch (ok : Service k) (encode : Nat → Nat) (j : Addr) (R : HCtx Word) :
+theorem assign_batch (ok : Service k) (encode : Nat → Nat) (j : Loc) (R : HCtx Loc) :
     Triple (Sep (Fusion (pending j)) R) (assign encode k j)
       (Sep (Both (posted j) (AllOf fun n =>
-        Cond (fun v _ => v.number = n) (posted j))) R) := by
+        Cond (fun v _ => numbered v n) (posted j))) R) := by
   obtain ⟨t,a⟩ := assign_specs ok encode j
   exact batch (assign_prog ok encode j) t a R
 
-theorem batch_post (ok : Service k) (encode : Nat → Nat) (j : Addr) :
+theorem batch_post (ok : Service k) (encode : Nat → Nat) (j : Loc) :
     Triple (Fusion (pending j)) (assign encode k j) (posted j) := by
   simpa only [posted_fusion] using (assign_specs ok encode j).1.fusion
 
 /-- Exact observation on a nonempty two-request, two-cache input. A
 collision of assigned numbers collapses the two sets of four outcomes.
 There is no need to distinguish their origins in the public result. -/
-theorem two_requests (ok : Service k) (encode : Nat → Nat)
-    {m n : Nat} {old : Word} {X : Collect Word}
-    (h : Sees X ((arrivals m old).union (arrivals n old))) :
-    ∃ r, Sees (extend (assign encode k (loc 1)) X) r ∧
-      ∀ z, r.has z ↔ (∃ b g, z = attach (after (loc 1) (encode m) b) (cache g)) ∨
-        (∃ b g, z = attach (after (loc 1) (encode n) b) (cache g)) := by
+theorem two_requests {j p : Loc} (d : j ≠ p) (ok : Service k) (encode : Nat → Nat)
+    {m n : Nat} {old : Value Loc} {X : Collect Loc}
+    (h : Sees X ((arrivals j p m old).union (arrivals j p n old))) :
+    ∃ r, Sees (extend (assign encode k j) X) r ∧
+      ∀ z, r.has z ↔ (∃ b g, z = attach (after j (encode m) b) (cache p g)) ∨
+        (∃ b g, z = attach (after j (encode n) b) (cache p g)) := by
   have one (i : Nat) :
-      Triple (Atom (Function.curry (arrivals i old).has)) (assign encode k (loc 1))
-        (Atom fun v f => ∃ b g, (v,f) = attach (after (loc 1) (encode i) b) (cache g)) := by
-    apply Triple.bind (Q := Atom (Function.curry (arrivals (encode i) old).has))
-    · apply Triple.ret
+      Triple (Atom (Function.curry (arrivals j p i old).has)) (assign encode k j)
+        (Atom fun v f => ∃ b g, (v,f) = attach (after j (encode i) b) (cache p g)) := by
+    apply Triple.bind (Q := Atom (Function.curry (arrivals j p (encode i) old).has))
+    · apply Triple.image (fun x => (request (encode i),x.2))
+      · intro r e x b a z
+        rw [atom_has.mp e] at b
+        obtain ⟨_,f,rfl,hf,rfl⟩ := b
+        change renumber encode (request i,(Heap.cell j old).join f) a z ↔ _
+        rw [on_request]; rfl
       intro s e
       rw [atom_has.mp e,atom_has]
       apply Group.ext; intro y
@@ -48,19 +53,19 @@ theorem two_requests (ok : Service k) (encode : Nat → Nat)
         exact ⟨_,⟨_,f,rfl,hf,rfl⟩,rfl⟩
     · rintro Y ⟨s,u,e⟩
       rw [atom_has.mp e] at u
-      exact four_results ok u
+      exact four_results ok d u
   obtain ⟨r,hout,g⟩ := ((one m).plus (one n)).run h
     (plus_iff.mpr ⟨_,_,rfl,atom_has.mpr rfl,atom_has.mpr rfl⟩)
   obtain ⟨s,t,rfl,l,b⟩ := plus_iff.mp g
   exact ⟨_,hout,fun z => or_congr (l z) (b z)⟩
 
-/-- Both an address-dependent service and a constant-number replacement
+/-- Both a buffered service and a constant-number replacement
 satisfy the batch client contract, including arbitrary backgrounds. -/
-example (j : Addr) (R : HCtx Word) :
+example (j : Loc) (R : HCtx Loc) :
     ∀ c ∈ [assign id buffered j,assign (fun _ => 7) direct j],
       Triple (Sep (Fusion (pending j)) R) c
         (Sep (Both (posted j) (AllOf fun n =>
-          Cond (fun v _ => v.number = n) (posted j))) R) := by
+          Cond (fun v _ => numbered v n) (posted j))) R) := by
   intro c h
   simp only [List.mem_cons,List.not_mem_nil,or_false] at h
   rcases h with rfl|rfl
@@ -69,13 +74,13 @@ example (j : Addr) (R : HCtx Word) :
 
 /-- Even one extra noncolliding request makes a larger reachable result.
 No use is made of the implementation of the service. -/
-theorem no_fixed_aux (ok : Service k) (j : Addr) (encode : Nat → Nat)
+theorem no_fixed_aux (ok : Service k) (j : Loc) (encode : Nat → Nat)
     {m n : Nat} (ne : encode m ≠ encode n) :
     ¬ ∃ D, Triple (Fusion (pending j)) (assign encode k j) D ∧ Tight (Both (posted j) D) := by
   intro cert
   have base := batch_post ok encode j
   have tight := base.joint_iff_reach.mp cert
-  let x (i : Nat) := Group.one (before j Space.unit i)
+  let x (i : Nat) := Group.one (before j Value.unit i)
   let u := (x m).union (x n)
   have one : Fusion (pending j) (x m) := into_fusion _ (single ..)
   have two : Fusion (pending j) u := by
@@ -88,9 +93,9 @@ theorem no_fixed_aux (ok : Service k) (j : Addr) (encode : Nat → Nat)
         · exact .inr h
         · exact .inl h
     · intro b; cases b <;> exact single ..
-  obtain ⟨s,hs,a⟩ := (assign_one ok encode j Space.unit m).run
+  obtain ⟨s,hs,a⟩ := (assign_one ok encode j Value.unit m).run
     (spread_sees (x m)) (fun _ => Iff.rfl)
-  obtain ⟨t,ht,b⟩ := (assign_one ok encode j Space.unit n).run
+  obtain ⟨t,ht,b⟩ := (assign_one ok encode j Value.unit n).run
     (spread_sees (x n)) (fun _ => Iff.rfl)
   obtain ⟨r,hr,_⟩ := base.run (spread_sees u) two
   have sub : s ≤ r := exits_mono
@@ -101,9 +106,9 @@ theorem no_fixed_aux (ok : Service k) (j : Addr) (encode : Nat → Nat)
   have present : r.has (after j (encode n) true) := more ((b _).mpr (.inl rfl))
   rw [← eq] at present
   rcases (a _).mp present with e|e <;>
-    exact ne (congrArg (fun y : Row Word => y.1.number) e.symm)
+    exact ne (unique_number _ _ _ ⟨_,rfl⟩ ⟨_,congrArg Prod.fst e.symm⟩)
 
-theorem neither_tight (j : Addr) : ¬ Tight (posted j) ∧ ¬ Tight sameNumber := by
+theorem neither_tight (j : Loc) : ¬ Tight (posted j) ∧ ¬ Tight (sameNumber (Loc := Loc)) := by
   constructor
   · intro h
     exact no_fixed_aux direct_ok j id (m := 0) (n := 1) (by decide)
@@ -111,159 +116,153 @@ theorem neither_tight (j : Addr) : ¬ Tight (posted j) ∧ ¬ Tight sameNumber :
   · intro h
     let s := Group.one (after j 0 true)
     let u := s.union (Group.one (after j 0 false))
-    have l : sameNumber s := ⟨0,upper_atom.mpr (by rintro _ rfl; rfl)⟩
-    have r : sameNumber u := ⟨0,upper_atom.mpr (by rintro _ (rfl|rfl) <;> rfl)⟩
+    have l : sameNumber s := ⟨0,upper_atom.mpr (by rintro _ rfl; exact ⟨_,rfl⟩)⟩
+    have r : sameNumber u := ⟨0,upper_atom.mpr (by rintro _ (rfl|rfl) <;> exact ⟨_,rfl⟩)⟩
     have e := h l r (fun _ k => .inl k)
     have b : u.has (after j 0 false) := .inr rfl
     rw [← e] at b
     have bad : after j 0 false = after j 0 true := b
-    exact Bool.false_ne_true (congrArg (fun y : Row Word => y.1.accepted) bad)
+    simp [after,entry] at bad
 
-/-- Every nonempty result is a union of singleton groups. -/
-theorem fuse_numbers (r : Cap Word) : Fusion sameNumber r := by
-  apply fusion_iff_tests.mpr
-  intro φ h
-  obtain ⟨x,hx,t⟩ := lower_upper_atom.mp h
-  refine ⟨Group.one x,by rintro _ rfl; exact hx,
-    ⟨x.1.number,upper_atom.mpr ?_⟩,lower_upper_atom.mpr ⟨x,rfl,t⟩⟩
-  rintro _ rfl; exact rfl
+/-- Only groups fully covered by receipt keys can be decomposed this way. -/
+theorem fuse_numbers (r : Cap Loc) :
+    Fusion sameNumber r ↔ Upper (Atom (fun v _ => ∃ n, numbered v n)) r := by
+  constructor
+  · rintro ⟨J,inst,s,rfl,h⟩; apply upper_atom.mpr
+    rintro _ ⟨i,b⟩; obtain ⟨n,u⟩ := h i
+    exact ⟨n,upper_atom.mp u b⟩
+  · intro u; apply fusion_iff_tests.mpr
+    intro φ h
+    obtain ⟨x,hx,t⟩ := lower_upper_atom.mp h
+    obtain ⟨n,hk⟩ := upper_atom.mp u hx
+    refine ⟨Group.one x,by rintro _ rfl; exact hx,
+      ⟨n,upper_atom.mpr ?_⟩,lower_upper_atom.mpr ⟨x,rfl,t⟩⟩
+    rintro _ rfl; exact hk
+
+/-- All numbered slices pass vacuously on a pointer-only result. -/
+theorem unnumbered (j : Loc) :
+    let r := Group.one (Value.loc j,Heap.emp)
+    AllOf (fun n => Cond (fun v _ => numbered v n) (posted j)) r ∧
+      ¬ Fusion (Both (posted j) sameNumber) r := by
+  intro r
+  constructor
+  · intro n s m
+    obtain ⟨x,hx⟩ := s.live
+    obtain ⟨e,b,h⟩ := (m x).mp hx
+    change x = (.loc j,Heap.emp) at e; subst x
+    cases h
+  · intro h
+    obtain ⟨J,inst,s,eq,g⟩ := h
+    have e : r.has (.loc j,Heap.emp) := rfl
+    rw [eq] at e
+    obtain ⟨i,hi⟩ := e
+    obtain ⟨n,t⟩ := (g i).2
+    obtain ⟨_,k⟩ := upper_atom.mp t hi
+    cases k
 
 /-- Taking fusion separately loses the pairing, already for two rows. -/
-theorem separate_fusions_fail (j : Addr) :
+theorem separate_fusions_fail (j : Loc) :
     let r := (Group.one (after j 0 true)).union (Group.one (after j 1 false))
     Both (Fusion (posted j)) (Fusion sameNumber) r ∧ ¬ Fusion (Both (posted j) sameNumber) r := by
   intro r
   have recording : posted j r := by
     refine ⟨upper_atom.mpr ?_,?_⟩
-    · rintro _ (rfl|rfl) <;> exact ⟨j,rfl,rfl⟩
+    · rintro _ (rfl|rfl) <;> exact ⟨⟨_,_,rfl⟩,j,rfl,rfl⟩
     · intro b; cases b
-      · exact lower_upper_atom.mpr ⟨_,.inr rfl,rfl⟩
-      · exact lower_upper_atom.mpr ⟨_,.inl rfl,rfl⟩
-  refine ⟨⟨into_fusion _ recording,fuse_numbers r⟩,?_⟩
+      · exact lower_upper_atom.mpr ⟨_,.inr rfl,1,rfl⟩
+      · exact lower_upper_atom.mpr ⟨_,.inl rfl,0,rfl⟩
+  have u : Fusion sameNumber r := (fuse_numbers _).mpr (upper_atom.mpr
+    (fun _ b => (upper_atom.mp recording.1 b).1))
+  refine ⟨⟨into_fusion _ recording,u⟩,?_⟩
   unfold sameNumber
-  rw [fusion_by_key Word.number,posted_fusion]
+  rw [fusion_by_partial_key numbered unique_number,posted_fusion]
   intro all
   have only : posted j (Group.one (after j 0 true)) := by
-    apply all 0
+    apply all.2 0
     intro x; constructor
-    · rintro rfl; exact ⟨.inl rfl,rfl⟩
+    · rintro rfl; exact ⟨.inl rfl,true,rfl⟩
     · rintro ⟨(h|h),n⟩
       · exact h
-      · change x = after j 1 false at h; subst x; contradiction
-  obtain ⟨_,rfl,b⟩ := lower_upper_atom.mp (only.2 false)
-  contradiction
+      · change x = after j 1 false at h; subst x
+        have e := unique_number _ 1 0 ⟨false,rfl⟩ n
+        contradiction
+  obtain ⟨_,rfl,n,b⟩ := lower_upper_atom.mp (only.2 false)
+  simp [after,entry] at b
 
-/-- Copy the number returned by the service to the ledger, instead of
-assigning a number independently of its transient buffer. -/
-def copyNumber (k : Comp Word) (j : Addr) :=
-  k ;; input fun v => record j v.number
+/-- A different client copies the entire well-formed reply. It never
+interprets an address as the number of a receipt. -/
+def copyNumber (k : Comp Loc) (j : Loc) : Comp Loc :=
+  k ;; input fun v => write (.loc j) v ;; read (.loc j)
 
-theorem copy_prog (ok : Service k) (j : Addr) : Prog (copyNumber k j) :=
-  .seq ok.program (.input fun _ => .input fun _ => .seq (.write _ _) (.read _))
+theorem copy_prog (ok : Service k) (j : Loc) : Prog (copyNumber k j) :=
+  .seq ok.program (.input fun _ => .seq (.write _ _) (.read _))
 
-theorem store (j : Addr) (old v : Word) :
-    Triple (AtRow (v,Heap.cell j old)) (input fun w => record j w.number)
-      (AtRow (after j v.number v.accepted)) := by
+theorem store (j : Loc) (old v : Value Loc) :
+    Triple (AtRow (v,Heap.cell j old)) (input fun w => write (.loc j) w ;; read (.loc j))
+      (AtRow (v,Heap.cell j v)) := by
   apply Triple.dispatch
-  apply (record_one j old v.number v.accepted).strengthen
-  intro r p; apply upper_atom.mpr; intro y hy
-  have e : y = (v,Heap.cell j old) := (p y).mp hy
-  subst y; exact ⟨rfl,j,rfl,rfl⟩
+  have t := (Triple.write (.loc j) old v v).bind (Triple.read (.loc j) v _)
+  rw [atom_cell,atom_cell] at t
+  exact t
 
-theorem copy_post (ok : Service k) (j : Addr) :
+theorem copy_post (ok : Service k) (j : Loc) :
     Triple (pending j) (copyNumber k j) (posted j) := by
   apply Triple.alt
   intro n; rw [← posted_fusion]
   apply Triple.fusion; apply Triple.alt; intro old
   apply (ok.framed j old n).bind
-  have per (b : Bool) : Triple (Upper (Atom (reports (pt j.val old) b)))
-      (input fun w => record j w.number)
-      (Upper (Atom fun v h => v.accepted = b ∧ pt j.val v h)) := by
+  have per (b : Bool) : Triple (Upper (Atom (reports (pt (.loc j) old) b)))
+      (input fun w => write (.loc j) w ;; read (.loc j))
+      (Upper (Atom fun v h => (∃ m, v = entry m b) ∧ pt (.loc j) v h)) := by
     apply Triple.rows
-    rintro ⟨⟨a,m⟩,h⟩ ⟨e,g⟩
-    change a = b at e
-    change pt j.val old h at g
+    rintro ⟨v,h⟩ ⟨e,g⟩
+    change pt (.loc j) old h at g
     rw [pt_loc] at g
-    subst h; subst b
-    exact (store j old (entry m a)).eachOut ⟨rfl,j,rfl,rfl⟩
+    subst h
+    exact (store j old v).eachOut ⟨e,j,rfl,rfl⟩
   apply ((per true).plus (per false)).weaken
   intro _ h
   obtain ⟨s,t,rfl,a,b⟩ := plus_iff.mp h
   refine ⟨upper_atom.mpr ?_,?_⟩
   · rintro _ (l|l)
-    · exact (upper_atom.mp a l).2
-    · exact (upper_atom.mp b l).2
+    · obtain ⟨⟨m,e⟩,g⟩ := upper_atom.mp a l; exact ⟨⟨m,true,e⟩,g⟩
+    · obtain ⟨⟨m,e⟩,g⟩ := upper_atom.mp b l; exact ⟨⟨m,false,e⟩,g⟩
   · intro v; cases v
     · obtain ⟨x,hx⟩ := t.live
       exact lower_upper_atom.mpr ⟨_,.inr hx,(upper_atom.mp b hx).1⟩
     · obtain ⟨x,hx⟩ := s.live
       exact lower_upper_atom.mpr ⟨_,.inl hx,(upper_atom.mp a hx).1⟩
 
-/-- The occupied ledger does not move the preferred free location 2 or 3. -/
-theorem offer_ledger (old : Word) (g : Bool) (p : Addr) :
-    policy.offers ((Heap.cell (loc 1) old).join (cache g)) p ↔ p = loc (code g) := by
-  let h := (Heap.cell (loc 1) old).join (cache g)
-  have miss : (Heap.cell (loc 1) old).get (loc 0) = none :=
-    Heap.get_other Heap.emp _ (by decide)
-  have key : h.get (loc 0) = (cache g).get (loc 0) := by
-    change ((Heap.cell (loc 1) old).get (loc 0)).or _ = _
-    rw [miss]; rfl
-  have same : pick h = pick (cache g) := by unfold pick; rw [key]
-  have ne : loc (code g) ≠ loc 1 := by cases g <;> decide
-  have fresh : h.get (pick h) = none := by
-    rw [same]; apply (Heap.join_none ..).mpr
-    refine ⟨?_,cache_free g⟩
-    rw [pick_cache]; exact Heap.get_other Heap.emp _ ne
-  exact (prefer_free (pick := pick) fresh p).trans (by rw [same,pick_cache])
+/-- The buffered service can now expose every natural receipt number
+under every policy. The complete group is independent of any frame. -/
+theorem copy_independent (j : Loc) (R : HCtx Loc) :
+    Triple (Sep (pending j) R) (copyNumber buffered j) (Sep (posted j) R) :=
+  (copy_post buffered_ok j).independent_of_blind (copy_prog buffered_ok j)
+    (buffered_blind.seq (.input (fun _ => (Blind.write _ _).seq (.read _)))) R
 
-/-- The functional contract alone permits a release of the transient
-number. Even a common nonempty rectangle is impossible on these caches. -/
-theorem copy_no_common (Q : Ctx Word) :
-    ¬ Triple (Sep (pending (loc 1)) (· = flags)) (copyNumber buffered (loc 1))
-      (Lower (Sep Q (· = flags))) := by
+/-- Independence does not force a shared number. Both 0 and 1 are
+reachable on a single request, even at a single policy. -/
+theorem copy_not_shared (j : Loc) :
+    ¬ Triple (pending j) (copyNumber buffered j) sameNumber := by
+  let x := before j .unit 0
   intro t
-  let old := bit false
-  have d := cell_disjoint (show loc 1 ≠ loc 0 by decide)
-  have initial : Sep (pending (loc 1)) (· = flags) (arrivals 0 old) :=
-    ⟨Group.one (before (loc 1) old 0),flags,
-      by rintro _ _ rfl ⟨b,rfl⟩; exact d _ _,rfl,single ..,rfl⟩
-  obtain ⟨r,h,q⟩ := t.run (fixed_sees policy _) initial
-  refine no_rectangle ?_ Q q
-  intro y hy
-  obtain ⟨_,⟨_,_,rfl,⟨g,rfl⟩,rfl⟩,run⟩ := (fixed_exit h y).mp hy
-  obtain ⟨x,a,b⟩ := seq_normal.mp run
-  have one (u : Bool) (e : issue u (attach (before (loc 1) old 0) (cache g))
-      policy (some x)) :
-      x = attach (entry (code g) u,Heap.cell (loc 1) old) (cache g) := by
-    unfold issue at e
-    obtain ⟨p,hp,eq⟩ := (Scratch.eval ..).mp e
-    have sel := (offer_ledger old g p).mp hp
-    subst p; exact Option.some.inj eq
-  have issued : ∃ u, x = attach (entry (code g) u,Heap.cell (loc 1) old) (cache g) := by
-    rcases (either_eval ..).mp a with e|e
-    · exact ⟨true,one _ e⟩
-    · exact ⟨false,one _ e⟩
-  obtain ⟨u,rfl⟩ := issued
-  have prog : Prog (input fun w : Word => record (loc 1) w.number) :=
-    .input fun _ => .input fun _ => .seq (.write _ _) (.read _)
-  have pass := (store (loc 1) old (entry (code g) u)).frame_row prog
-    (f := cache g) (d _ _)
-  obtain ⟨_,o,l⟩ := pass.test policy _ (fun _ => Iff.rfl)
-  have ey : y = attach (after (loc 1) (code g) u) (cache g) := (l y).mp ((o.mem y).mp b)
-  subst y
-  have key : (Heap.cell (loc 1) (entry (code g) u)).get (loc 0) = none :=
-    Heap.get_other Heap.emp _ (by decide)
-  unfold tracks
-  simp only [attach,after,Heap.join,key,Option.none_or,cache,Heap.get_cell]
-  cases g <;> rfl
-
-theorem copy_not_independent :
-    ¬ Triple (Sep (pending (loc 1)) (· = flags)) (copyNumber buffered (loc 1))
-      (Sep (posted (loc 1)) (· = flags)) :=
-  no_independent_of_no_common (copy_no_common _)
-
-theorem copy_not_shared : ¬ Triple (pending (loc 1)) (copyNumber buffered (loc 1)) sameNumber :=
-  fun h => copy_not_independent (isolated (copy_prog buffered_ok _) (copy_post buffered_ok _) h _)
+  obtain ⟨r,h,n,u⟩ := t.test .allFree x (single ..)
+  have out (i : Nat) : r.has (after j i true) := by
+    apply (h.mem _).mp
+    have hit : buffered x .allFree (some (entry i true,x.2)) := by
+      rw [buffered,HeapLang.choose_run,either_eval]
+      left
+      refine ⟨i,?_⟩
+      change (issue i true).run x .allFree (some (entry i true,x.2))
+      rw [issue_run,Scratch.hidden_eval .unit _ (fun u => u)]
+    apply seq_normal.mpr
+    refine ⟨_,hit,?_⟩
+    obtain ⟨s,hs,q⟩ := (store j .unit (entry i true)).test .allFree
+      (entry i true,x.2) (fun _ => Iff.rfl)
+    exact (hs.mem _).mpr ((q _).mpr rfl)
+  have e (i : Nat) : i = n := unique_number _ _ _ ⟨true,rfl⟩ (upper_atom.mp u (out i))
+  have eq := (e 0).trans (e 1).symm
+  contradiction
 
 end
 end CSL.Numbering
