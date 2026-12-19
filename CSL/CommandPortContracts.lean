@@ -48,7 +48,38 @@ theorem upper_iff (move : ∀ h, F h ↔ F' (s.heap h)) (r : Group (Heap Loc)) :
     exact (move x).mp (b m)
   · exact fun b h m => (move h).mpr (b ⟨_,m,rfl⟩)
 
+theorem plus {P Q A B : HCtx Loc}
+    (left : ∀ u, P u ↔ A (u.image s.heap)) (right : ∀ v, Q v ↔ B (v.image s.heap))
+    (r : Group (Heap Loc)) : Plus P Q r ↔ Plus A B (r.image s.heap) := by
+  have split (f : Heap Loc → Heap Loc) (u v : Group (Heap Loc)) :
+      (u.union v).image f = (u.image f).union (v.image f) := by
+    apply Group.ext
+    intro g
+    constructor
+    · rintro ⟨h,(x|y),t⟩
+      · exact .inl ⟨h,x,t⟩
+      · exact .inr ⟨h,y,t⟩
+    · rintro (⟨h,x,t⟩|⟨h,y,t⟩)
+      · exact ⟨h,.inl x,t⟩
+      · exact ⟨h,.inr y,t⟩
+  constructor
+  · intro t
+    obtain ⟨u,v,rfl,x,y⟩ := plus_iff.mp t
+    exact plus_iff.mpr ⟨_,_,split _ _ _,(left u).mp x,(right v).mp y⟩
+  · intro t
+    obtain ⟨u,v,k,x,y⟩ := plus_iff.mp t
+    have e := congrArg (fun z => Group.image z s.inv.heap) k
+    simp only [undo_group,split] at e
+    exact plus_iff.mpr ⟨_,_,e,(left _).mpr (by simpa),(right _).mpr (by simpa)⟩
+
 end Permutation
+
+omit [InfiniteLoc Loc] in
+theorem distinct_ports {ι : Fin 2 → Loc} (different : ι 0 ≠ ι 1)
+    (i j : Fin 2) : ι i = ι j ↔ i = j := by
+  have two (k : Fin 2) : k = 0 ∨ k = 1 := by omega
+  rcases two i with rfl|rfl <;> rcases two j with rfl|rfl <;>
+    simp [different,Ne.symm different]
 
 /-- All pairwise alias questions are observable at a single owned cell.
 The right port need not be allocated. -/
@@ -85,13 +116,6 @@ theorem alias_test (i j : Fin n) :
 
 namespace Settlement
 
-omit [InfiniteLoc Loc] in
-private theorem distinct_ports {ι : Fin 2 → Loc} (different : ι 0 ≠ ι 1)
-    (i j : Fin 2) : ι i = ι j ↔ i = j := by
-  have two (k : Fin 2) : k = 0 ∨ k = 1 := by omega
-  rcases two i with rfl|rfl <;> rcases two j with rfl|rfl <;>
-    simp [different,Ne.symm different]
-
 /-- This is a verification of one symbolic contract, not a test on
 one heap or policy. On aliased ports the required initial footprint
 is impossible; the contract makes no claim about executing that case. -/
@@ -123,7 +147,7 @@ theorem verify_once {lib : (Fin 2 → Loc) → Cmd Loc} (src : Source lib)
       exact ⟨s.act v,(step v).mp m⟩
     · rintro ⟨v,m⟩
       refine ⟨s.inv.act v,(step _).mpr ?_⟩
-      simpa only [Permutation.redo,Permutation.act,Function.comp_apply] using m
+      simpa only [Permutation.redo,Value.mapLoc,Function.comp_apply] using m
 
 /-- The library's two distinct slots alone do not suffice to run a
 batch. The approved case demands two more, simultaneously owned. -/

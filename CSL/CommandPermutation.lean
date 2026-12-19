@@ -1,4 +1,5 @@
 import CSL.Renaming
+import CSL.CommandEmbedding
 
 /-! Inverse pairs of functions on the location type. The involutions
 used by the earlier value-returning interface are a special case.
@@ -22,12 +23,7 @@ def inv : Permutation Loc := ⟨s.back,s.loc,s.loc_back,s.back_loc⟩
 @[simp] theorem inv_loc (p) : s.inv.loc p = s.back p := rfl
 @[simp] theorem inv_inv : s.inv.inv = s := rfl
 
-@[simp] def act : Value Loc → Value Loc
-  | .unit => .unit
-  | .int i => .int i
-  | .bool b => .bool b
-  | .loc p => .loc (s.loc p)
-  | .pair u v => .pair (act u) (act v)
+abbrev act := Value.mapLoc s.loc
 
 @[simp] theorem undo (v : Value Loc) : s.inv.act (s.act v) = v := by
   induction v <;> simp_all
@@ -71,6 +67,13 @@ theorem put (h : Heap Loc) (p : Loc) (v : Option (Value Loc)) :
   change ((h.put p v).get (s.back q)).map s.act = _
   rw [Heap.get_other _ _ ne]; rfl
 
+def embedding : Embedding Loc where
+  loc := s.loc
+  inj := by intro x y e; simpa using congrArg s.back e
+  heap := s.heap
+  get := s.get
+  put := s.put
+
 def policy (a : Allocator Loc) : Allocator Loc where
   offers h p := a.offers (s.inv.heap h) (s.back p)
   ready h := by
@@ -89,6 +92,19 @@ private theorem policy_ext {a b : Allocator Loc} (e : a.offers = b.offers) : a =
   cases a; cases b
   cases e
   rfl
+
+@[simp] theorem embedding_policy (a : Allocator Loc) : s.embedding.policy a = s.policy a := by
+  apply policy_ext
+  funext h p
+  apply propext
+  obtain ⟨g,rfl⟩ : ∃ g, h = s.heap g := ⟨_,(s.redo_heap h).symm⟩
+  change (s.embedding.policy a).offers (s.embedding.heap g) p ↔ _
+  rw [Embedding.offers]
+  constructor
+  · rintro ⟨q,m,rfl⟩
+    exact (s.offers ..).mpr m
+  · intro m
+    exact ⟨s.back p,(s.offers ..).mp (by simpa), (s.loc_back p).symm⟩
 
 @[simp] theorem undo_policy (a : Allocator Loc) : s.inv.policy (s.policy a) = a := by
   apply policy_ext

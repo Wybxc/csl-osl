@@ -397,6 +397,36 @@ makes no fairness claim. A [one-cell example](CSL/CommandDelay.lean)
 implements the unbounded choice of a natural number with a binary
 choice in a loop. The equality includes faults at invalid slots.
 
+### Removing a caller frame
+
+When can a whole-client proof imply a standalone library requirement?
+[Frame removal](CSL/CommandUnframe.lean) works for a source program if
+a finite set contains all its ports and all addresses, including nested
+or dangling pointers, in the heaps allowed at both contract boundaries.
+The frame must have a model outside that set which cannot be extended
+by adding cells while still satisfying the frame assertion. Other models
+may have different contents. Temporary cells have no such restriction.
+
+[Place](CSL/CommandPlacement.lean) the entire local address space
+beside this model using an injection that fixes the boundary names.
+The [source proof](CSL/CommandRenaming.lean) transports all outcomes,
+including faults, under a corresponding policy. [Pulling back a
+triple](CSL/CommandTransport.lean) moves each input heap together
+with its original policy.
+
+[Examples](CSL/CommandUnframeCases.lean) show how a second port or a
+dangling pointer can detect the reserved address. Even a postcondition
+invariant under all permutations can fail to reflect an injection.
+A frame that accepts arbitrary extra cells can hide a leaked allocation.
+
+For the [two-port polling library](CSL/CommandPollLibrary.lean) the
+joint decision requirement is necessary already on its own cells.
+[Deployment](CSL/CommandPollDeployment.lean) verifies a reply format
+and both balances at one nonzero invoice on one installation, with
+universal quantification over executions. The result transfers to
+other distinct wirings, new balances and amounts, and another correct
+credit service at the same deadline.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

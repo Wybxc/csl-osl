@@ -52,6 +52,12 @@ import CSL.CommandDeadline
 import CSL.CommandPollClient
 import CSL.CommandPollPayment
 import CSL.CommandPollCases
+import CSL.CommandEmbedding
+import CSL.CommandPlacement
+import CSL.CommandUnframe
+import CSL.CommandUnframeCases
+import CSL.CommandPollLibrary
+import CSL.CommandPollDeployment
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

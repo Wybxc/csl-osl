@@ -69,37 +69,52 @@ end Permutation
 
 variable [InfiniteLoc Loc] {P Q A B : HCtx Loc} {c : (Fin n → Loc) → Cmd Loc}
 
-private theorem pull_contract (src : Source c) (s : Permutation Loc) (ι : Fin n → Loc)
-    (pre : ∀ r, P r ↔ A (r.image s.heap)) (post : ∀ r, Q r ↔ B (r.image s.heap))
+/-- To recover a local contract it suffices to transport the input and
+reflect the output on images. The policy of every actual row travels
+with it. No inverse or surjectivity on policies is used. -/
+theorem Source.pull (src : Source c) (s : Embedding Loc) (ι : Fin n → Loc)
+    (pre : ∀ r, P r → A (r.image s.heap)) (post : ∀ r, B (r.image s.heap) → Q r)
     (t : Triple A (c (s.loc ∘ ι)) B) : Triple P (c ι) Q := by
   rintro X ⟨r,m,p⟩
-  let Y : Collect Loc (Heap Loc) := fun a z => X (s.inv.policy a) (z.map s.inv.heap)
-  have move {h a} (x : X a (some h)) : Y (s.policy a) (some (s.heap h)) := by
-    simpa only [Y,Option.map_some,Permutation.undo_policy,Permutation.undo_heap]
+  let Y : Collect Loc (Heap Loc) := fun b z =>
+    ∃ a h, X a (some h) ∧ b = s.policy a ∧ z = some (s.heap h)
+  have move {h a} (x : X a (some h)) : Y (s.policy a) (some (s.heap h)) :=
+    ⟨a,h,x,rfl,rfl⟩
   have input : Sees Y (r.image s.heap) := by
     constructor
-    · rintro ⟨a,v⟩
-      exact m.safe ⟨s.inv.policy a,v⟩
+    · rintro ⟨_,_,_,_,_,e⟩; cases e
     · intro g
       constructor
-      · rintro ⟨a,v⟩
-        exact ⟨_,seen m (a := s.inv.policy a) (x := s.inv.heap g) v,(s.redo_heap g).symm⟩
+      · rintro ⟨_,a,x,v,_,e⟩
+        exact ⟨x,seen m v,Option.some.inj e⟩
       · rintro ⟨h,v,rfl⟩
         obtain ⟨a,x⟩ := origin m v
         exact ⟨_,move x⟩
-  obtain ⟨u,out,q⟩ := t.run input ((pre _).mp p)
-  refine ⟨u.image s.inv.heap,sees_extend m ?_ ?_,(post _).mpr (by simpa)⟩
-  · intro a h x bad
-    exact step_safe out (move x) ((src.permute s ι h a none).mp bad)
-  · intro g
+  obtain ⟨u,out,q⟩ := t.run input (pre r p)
+  let ok := fun g => ∃ a h, X a (some h) ∧ c ι h a (some g)
+  have exactImage (y : Heap Loc) : u.has y ↔ ∃ g, ok g ∧ y = s.heap g := by
+    rw [exit_iff out]
     constructor
-    · rintro ⟨y,v,rfl⟩
-      obtain ⟨a,h,x,z⟩ := (exit_iff out y).mp v
-      exact ⟨s.inv.policy a,s.inv.heap h,x,
-        (src.permute s ι _ _ _).mpr (by simpa)⟩
-    · rintro ⟨a,h,x,z⟩
-      exact ⟨_,(exit_iff out _).mpr
-        ⟨_,_,move x,(src.permute s ι h a (some g)).mp z⟩,(s.undo_heap _).symm⟩
+    · rintro ⟨b,z,⟨a,h,x,rfl,k⟩,o⟩
+      cases Option.some.inj k
+      obtain ⟨(_|g),v,e⟩ := (src.embed s ι h a _).mp o
+      · cases e
+      exact ⟨g,⟨a,h,x,v⟩,Option.some.inj e⟩
+    · rintro ⟨g,⟨a,h,x,v⟩,rfl⟩
+      exact ⟨_,_,move x,(src.embed s ι h a _).mpr ⟨_,v,rfl⟩⟩
+  obtain ⟨y,k⟩ := u.live
+  obtain ⟨g,v,_⟩ := (exactImage y).mp k
+  let localOut : Group (Heap Loc) := ⟨ok,g,v⟩
+  refine ⟨localOut,sees_extend m ?_ (fun _ => Iff.rfl),post localOut ?_⟩
+  · intro a h x bad
+    exact step_safe out (move x) ((src.embed s ι h a none).mpr ⟨none,bad,rfl⟩)
+  · have eq : u = localOut.image s.heap := Group.ext exactImage
+    rwa [← eq]
+
+private theorem pull_contract (src : Source c) (s : Permutation Loc) (ι : Fin n → Loc)
+    (pre : ∀ r, P r ↔ A (r.image s.heap)) (post : ∀ r, Q r ↔ B (r.image s.heap))
+    (t : Triple A (c (s.loc ∘ ι)) B) : Triple P (c ι) Q :=
+  src.pull s.embedding ι (fun r => (pre r).mp) (fun r => (post r).mpr) t
 
 /-- The two assertions need only commute with this particular
 renaming. Arbitrary predicates that refer to fixed addresses need
