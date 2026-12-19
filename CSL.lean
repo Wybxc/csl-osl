@@ -1,4 +1,5 @@
 import CSL.CommandCells
+import CSL.CommandMatch
 import CSL.CommandAllocation
 import CSL.HeapSyntax
 import CSL.Judgment

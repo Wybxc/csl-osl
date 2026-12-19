@@ -11,16 +11,8 @@ variable {Loc : Type} [InfiniteLoc Loc]
 theorem save (p w : Value Loc) :
     Triple (Atom (pt p w)) [cmd| *p := alloc(*p)]
       (Upper (Atom (fun h => ∃ v, hsep (pt p v) (pt v w) h))) := by
-  have unit (G : HProp Loc) : hsep G emp = G := by
-    funext h
-    apply propext
-    constructor
-    · rintro ⟨l,g,_,rfl,m,e⟩
-      change g = Heap.emp at e
-      simpa [e] using m
-    · exact fun m => ⟨h,Heap.emp,Heap.disj_emp _,(Heap.join_emp h).symm,m,rfl⟩
   have t := allocate (e := load (val p)) p w w emp (fun _ m => load_cell m)
-  simp only [unit] at t
+  simp only [hsep_emp] at t
   exact t.strengthen (fun r m => ⟨r,Group.incl_refl _,m⟩)
 
 /-- Even if the policy would offer the missing destination, the

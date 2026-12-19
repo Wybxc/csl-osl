@@ -6,6 +6,15 @@ namespace CSL
 noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {F G K : HProp Loc}
 
+theorem hsep_emp (G : HProp Loc) : hsep G emp = G := by
+  funext h
+  apply propext
+  constructor
+  · rintro ⟨l,g,_,rfl,m,e⟩
+    change g = Heap.emp at e
+    simpa [e] using m
+  · exact fun m => ⟨h,Heap.emp,Heap.disj_emp _,(Heap.join_emp h).symm,m,rfl⟩
+
 theorem hsep_comm (F G : HProp Loc) : hsep F G = hsep G F := by
   funext h
   apply propext

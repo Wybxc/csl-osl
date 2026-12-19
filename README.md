@@ -56,6 +56,13 @@ use a unit embedding for proofs. No command has a hidden return register.
 This language has its own storage costs. Introducing extra cells can
 change allocation behavior.
 
+[Comparing choices](CSL/CommandMatch.lean) proves all four cases of
+two independent choices. For a question cell that may contain either bit,
+at least one match is reachable. Keep the same background group across
+branches: allowing two witnesses in the intermediate assertion also admits
+the two mismatches alone. The file proves both the weaker contract's
+limitation and a branch-by-branch rule that preserves the common witness.
+
 ## Value-returning expressions
 
 Import `CSL.HeapSyntax` and open `CSL.HeapLang`. The following example is

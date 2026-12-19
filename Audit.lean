@@ -957,3 +957,15 @@ run_cmd do
 #print axioms CSL.Cmd.save
 #print axioms CSL.Cmd.missing_slot
 #print axioms CSL.Cmd.no_common
+
+#print axioms CSL.hsep_emp
+#print axioms CSL.Cmd.tight_plus
+#print axioms CSL.Cmd.either_independent
+#print axioms CSL.Cmd.choose_framed
+#print axioms CSL.Cmd.choose_framed_by_cases
+#print axioms CSL.Cmd.framed_choices
+#print axioms CSL.Cmd.match_true
+#print axioms CSL.Cmd.framed_choices_insufficient
+#print axioms CSL.Cmd.four_results
+#print axioms CSL.Cmd.match_program
+#print axioms CSL.Cmd.four_program
