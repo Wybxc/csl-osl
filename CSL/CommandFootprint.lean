@@ -135,5 +135,67 @@ theorem resource_fusion (F : HProp Loc) (P : HCtx Loc) :
     obtain ⟨s,u,w,p⟩ := m
     exact ⟨s,⟨J,inst,u⟩,w,p⟩
 
+
+theorem resource_mono {P Q : HCtx Loc} (entail : P ⊢ᶜ Q) :
+    Resource F P ⊢ᶜ Resource F Q := by
+  rintro r ⟨s,p,a,b⟩
+  exact ⟨s,entail p,a,b⟩
+
+theorem resource_emp (P : HCtx Loc) : Resource emp P = P := by
+  funext r
+  apply propext
+  constructor
+  · rintro ⟨s,p,m,n⟩
+    rw [hsep_emp] at m
+    have e : r = s := by
+      apply Group.ext
+      intro h
+      refine ⟨m h,fun t => ?_⟩
+      obtain ⟨_,_,k,u⟩ := n h t
+      cases k
+      simpa using u
+    exact e.symm ▸ p
+  · intro p
+    refine ⟨r,p,?_,fun h t => ⟨Heap.emp,Heap.disj_emp _,rfl,by simpa⟩⟩
+    rw [hsep_emp]
+    exact fun _ t => t
+
+/-- Projecting two disjoint pieces in succession is the same as
+projecting their separating conjunction. The intermediate group
+retains all decompositions that participate in the final group. -/
+theorem resource_comp (F G : HProp Loc) (P : HCtx Loc) :
+    Resource F (Resource G P) = Resource (hsep F G) P := by
+  funext r
+  apply propext
+  rw [hsep_comm F G]
+  constructor
+  · rintro ⟨s,⟨t,p,left,right⟩,m,n⟩
+    refine ⟨t,p,?_,?_⟩
+    · intro h u
+      rw [← hsep_assoc]
+      obtain ⟨x,f,d,rfl,k,b⟩ := m h u
+      exact ⟨x,f,d,rfl,left x k,b⟩
+    · intro x u
+      obtain ⟨g,e,i,y⟩ := right x u
+      obtain ⟨f,d,j,z⟩ := n _ y
+      obtain ⟨a,b⟩ := (Heap.disj_join ..).mp d.symm
+      exact ⟨g.join f,(Heap.disj_join ..).mpr ⟨e,a.symm⟩,⟨g,f,b.symm,rfl,i,j⟩,
+        by rwa [← Heap.join_assoc]⟩
+  · rintro ⟨t,p,m,n⟩
+    let A (x : Heap Loc) := hsep t.has G x ∧ ∃ f, x.disj f ∧ F f ∧ r.has (x.join f)
+    have part (h) (u : r.has h) : hsep A F h := by
+      have k := m h u
+      rw [← hsep_assoc] at k
+      obtain ⟨x,f,d,rfl,i,j⟩ := k
+      exact ⟨x,f,d,rfl,⟨i,f,d,j,u⟩,j⟩
+    obtain ⟨h,i⟩ := r.live
+    obtain ⟨x,_,_,_,v,_⟩ := part h i
+    refine ⟨⟨A,x,v⟩,⟨t,p,fun _ t => t.1,?_⟩,part,fun _ t => t.2⟩
+    intro y j
+    obtain ⟨_,d,⟨g,f,e,rfl,k,l⟩,u⟩ := n y j
+    obtain ⟨a,b⟩ := (Heap.disj_join ..).mp d
+    exact ⟨g,a,k,⟨y,g,a,rfl,j,k⟩,f,((Heap.disj_join ..).mpr ⟨b.symm,e.symm⟩).symm,
+      l,by rwa [Heap.join_assoc]⟩
+
 end
 end CSL.Cmd

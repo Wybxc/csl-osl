@@ -42,14 +42,16 @@ theorem Operand.indirect (expr : Operand e) (given : ∀ i, Operand (args i)) :
     exact ⟨_,.select t d v,fun κ ι g h => by
       simp only [Cmd.select,test κ ι g h,left κ ι g h,right κ ι g h]⟩
 
-private def agrees (f : Heap Loc) (c d : Cmd Loc) : Prop :=
+/-- Agreement of the original and an expanded implementation on a stable
+caller frame. Used to check hand-written code as well as source existence. -/
+def agrees (f : Heap Loc) (c d : Cmd Loc) : Prop :=
   ∀ h a, h.disj f → ¬ c h (a.down f) none → d (h.join f) a = c (h.join f) a
 
 variable {c d k l : Cmd Loc} {f : Heap Loc}
 
 /-- The prefix cannot change the caller's descriptor on any path on
 which the second command is entered. No prefix progress is required. -/
-private theorem agrees_seq (pc : Program c) (left : agrees f c d) (right : agrees f k l) :
+theorem agrees_seq (pc : Program c) (left : agrees f c d) (right : agrees f k l) :
     agrees f (c ;; k) (d ;; l) := by
   intro h a sep ok
   have safe : ¬ c h (a.down f) none := fun bad => ok (.inl ⟨rfl,bad⟩)
@@ -66,7 +68,7 @@ private theorem agrees_seq (pc : Program c) (left : agrees f c d) (right : agree
   intro g
   exact and_congr_right fun m => by rw [next g m]
 
-private theorem agrees_branch {p q : Expr Loc} (test : ∀ h : Heap Loc, h.disj f → q (h.join f) = p (h.join f))
+theorem agrees_branch {p q : Expr Loc} (test : ∀ h : Heap Loc, h.disj f → q (h.join f) = p (h.join f))
     (read : ReadOnly p) (yes : agrees f c d) (no : agrees f k l) :
     agrees f (branch p c k) (branch q d l) := by
   intro h a sep ok
@@ -82,11 +84,21 @@ private theorem agrees_branch {p q : Expr Loc} (test : ∀ h : Heap Loc, h.disj 
       · exact yes h a sep (by simpa only [branch,tr] using ok)
     | _ => exact (ok (by simp [branch,tr])).elim
 
-private theorem agrees_choice {J : Type} {cs ds : J → Cmd Loc}
+theorem agrees_choice {J : Type} {cs ds : J → Cmd Loc}
     (all : ∀ j, agrees f (cs j) (ds j)) : agrees f (choice cs) (choice ds) := by
   intro h a sep ok
   funext z
   exact propext (exists_congr fun j => by rw [all j h a sep (fun b => ok ⟨j,b⟩)])
+
+theorem agrees_loop {p q : Expr Loc}
+    (test : ∀ h : Heap Loc, h.disj f → q (h.join f) = p (h.join f))
+    (read : ReadOnly p) (made : Program c) (body : agrees f c d) :
+    agrees f (loop p c) (loop q d) := by
+  apply agrees_choice (cs := approx p c) (ds := approx q d)
+  intro j
+  induction j with
+  | zero => exact fun _ _ _ _ => rfl
+  | succ j next => exact agrees_branch test read (agrees_seq made body next) (fun _ _ _ _ => rfl)
 
 /-- One ordinary command is constructed *before* the caller supplies
 any addresses. Each initial heap can contain different pointers. -/
@@ -146,15 +158,10 @@ theorem Source.indirect (src : Source lib) (given : ∀ i, Operand (args i)) :
     obtain ⟨run,v,step⟩ := ih
     refine ⟨_,.loop u v,?_⟩
     intro κ ι f p
-    apply agrees_choice (cs := approx (t ι) (body ι)) (ds := approx (q κ) (run κ))
-    intro j
-    induction j with
-    | zero => exact fun _ _ _ _ => rfl
-    | succ j next =>
-      exact agrees_branch (fun _ sep => r κ ι _ (reads p sep)) (test.readOnly ι)
-        (agrees_seq (pb.program ι) (step κ ι f p) next) (fun _ _ _ _ => rfl)
+    exact agrees_loop (fun _ sep => r κ ι _ (reads p sep)) (test.readOnly ι)
+      (pb.program ι) (step κ ι f p)
 
-private theorem frame_rewrite {F : HProp Loc} {P Q : HCtx Loc}
+theorem frame_rewrite {F : HProp Loc} {P Q : HCtx Loc}
     (pc : Program c) (t : Triple P c Q) (sameOn : ∀ f, F f → agrees f c d) :
     Triple (Resource F P) d (Resource F Q) ∧
     ∀ ⦃r⦄, Resource F P r → ∀ ⦃g⦄, r.has g → d g = c g := by

@@ -466,6 +466,45 @@ cells. Amounts, balances and extra state may vary together. The
 equality concerns complete outcomes under the original policy.
 Intermediate records, timing and fairness are outside this conclusion.
 
+### Sharing two work slots across an invoice batch
+
+A polling call consumes the answer and counter. For another invoice
+the caller needs them again. The [explicit implementation](CSL/CommandPollExpanded.lean)
+uses the same two descriptor cells for every call.
+
+```text
+*q := alloc(*q)
+*d := alloc(*d)
+run the payment service through the pointers in q and d
+*d := 0
+*q := unit
+```
+
+The service reads the two pointers again at each use and frees the
+working cells. Its code agrees with a direct call on every safe local
+execution with those descriptors. The [one-port construction](CSL/CommandTemporary.lean)
+also works for an arbitrary source library. Copying the initial value
+is unrestricted. Resetting it requires a value available to the
+caller, here a source literal. The [allocation rule](CSL/CommandWorkspace.lean)
+uses a logical fresh address while keeping the continuation code fixed.
+The contributions must be merged. A surviving pointer can still vary.
+
+A [single batch proof](CSL/CommandInvoices.lean) allows a service to use
+and return a working area described by any heap predicate. The untouched
+invoices are framed separately. The proof uses the [composition law](CSL/CommandFootprint.lean)
+for resource action. Taking the working area to be empty gives the
+original invoice theorem.
+
+For `s < L ≤ T`, the [managed batch](CSL/CommandPollBatch.lean) restores
+both descriptors and realizes all sublist sums with an independent caller
+frame. It can be exchanged for a plain batch before any suffix, even if
+balances and caller data are correlated. The [port bound](CSL/CommandPollPorts.lean)
+depends on the implementation. Immediately after both prescribed
+allocations a successful change of balance and full cleanup require
+at least `n+3` ports for `n` invoices. The code meets this bound.
+The plain service needs only the `n+1` business ports and can leave
+the two caller cells untouched.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

@@ -66,6 +66,12 @@ import CSL.CommandPollTimeout
 import CSL.CommandPollCancel
 import CSL.CommandPollBounded
 import CSL.CommandPollReplacement
+import CSL.CommandWorkspace
+import CSL.CommandTemporary
+import CSL.CommandPollWorkspace
+import CSL.CommandPollExpanded
+import CSL.CommandPollBatch
+import CSL.CommandPollPorts
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

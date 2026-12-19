@@ -67,27 +67,50 @@ private theorem merge (r : Loc) (v k : Int) (xs : List Int) :
   rw [balances_cons]
   exact fun h => or_congr (yes h) (no h)
 
-/-- Ordinary framing suffices. Distribute the unprocessed records into
-the two contributions, then use the continuation on each whole group. -/
-theorem all_balances (src : Source lib) (spec : Contract lib)
+/-- A reusable area can be supplied to every call. A service may
+use that area, so the ordinary frame rule applies to the remaining
+invoices only. F can have many models, correlated with the balances. -/
+theorem all_balances_with (F : HProp Loc) (prog : ∀ θ, Program (lib θ))
+    (spec : ∀ (θ : Fin 2 → Loc) (v k : Int),
+      let a := Value.loc (θ 0)
+      let r := Value.loc (θ 1)
+      Triple (Resource F (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k)))))) (lib θ)
+        (Resource F (Plus (Upper (Atom (pt r (.int (k+v))))) (Upper (Atom (pt r (.int k)))))))
     (r : Loc) (xs : List (Loc × Int)) (k : Int) :
-    Triple (Upper (Atom (hsep (pt (.loc r) (.int k)) (bills xs))))
+    Triple (Resource F (Upper (Atom (hsep (pt (.loc r) (.int k)) (bills xs)))))
       (settleAll lib r (xs.map Prod.fst))
-      (Atom (balances r k (xs.map Prod.snd))) := by
+      (Resource F (Atom (balances r k (xs.map Prod.snd)))) := by
   induction xs generalizing k with
   | nil =>
     simp only [bills,hsep_emp,List.map_nil,settleAll]
     apply (skip_spec _).weaken
+    apply resource_mono
     intro u m
     simpa [balances,Atom] using upper_unique (pt_unique (.loc r) (.int k)) m
   | cons x xs ih =>
     obtain ⟨a,v⟩ := x
     let θ : Fin 2 → Loc := fun i => if i = 0 then a else r
-    have first := frame (spec θ v k) (src.program θ) (bills xs)
-    simp only [resource_plus,resource_upper_atom,θ,show (1 : Fin 2) ≠ 0 by decide,
-      ↓reduceIte,hsep_assoc,hsep_swap (pt (.loc a) _) (pt (.loc r) _)] at first
+    have first := frame (spec θ v k) (prog θ) (bills xs)
+    have swap (P) : Resource (bills xs) (Resource F P) = Resource F (Resource (bills xs) P) := by
+      rw [resource_comp,resource_comp,hsep_comm]
+    rw [swap,swap,resource_plus (bills xs),resource_upper_atom (bills xs),
+      resource_upper_atom (bills xs),resource_upper_atom (bills xs),resource_plus F] at first
+    simp only [θ,show (1 : Fin 2) ≠ 0 by decide,↓reduceIte,hsep_assoc,
+      hsep_swap (pt (.loc a) _) (pt (.loc r) _)] at first
     simp only [bills,List.map_cons,settleAll]
-    exact first.bind (((ih (k+v)).plus (ih k)).weaken (merge r v k _))
+    apply first.bind
+    apply ((ih (k+v)).plus (ih k)).weaken
+    rw [← resource_plus]
+    exact resource_mono (merge r v k _)
+
+/-- A service with no additional working area. -/
+theorem all_balances (src : Source lib) (spec : Contract lib)
+    (r : Loc) (xs : List (Loc × Int)) (k : Int) :
+    Triple (Upper (Atom (hsep (pt (.loc r) (.int k)) (bills xs))))
+      (settleAll lib r (xs.map Prod.fst))
+      (Atom (balances r k (xs.map Prod.snd))) := by
+  simpa only [resource_emp] using all_balances_with emp src.program
+    (fun θ v k => by simpa only [resource_emp] using spec θ v k) r xs k
 
 /-- One ledger entry followed by exactly n entries for the n invoices.
 The same code handles every assignment of amounts to these cells. -/
