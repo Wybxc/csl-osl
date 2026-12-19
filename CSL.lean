@@ -34,6 +34,11 @@ import CSL.CommandDispatch
 import CSL.CommandForward
 import CSL.CommandLedger
 import CSL.CommandTwoLedgers
+import CSL.CommandVouchers
+import CSL.CommandRedeem
+import CSL.CommandVoucherRun
+import CSL.CommandVoucherPay
+import CSL.CommandVoucherCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

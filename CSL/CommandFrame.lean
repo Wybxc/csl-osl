@@ -258,6 +258,24 @@ theorem common (t : Triple P c Q) (hc : Program c)
 theorem tight_atom (F : HProp Loc) : Tight (Atom F) :=
   fun _ _ m b _ => Group.ext fun h => (m h).trans (b h).symm
 
+/-- Merging exact contributions requires a witness per index. The
+single atom of the union alone does not enforce this. -/
+theorem sumOf_atom {I : Type} [Nonempty I] (A : I → HProp Loc) (r : Group (Heap Loc)) :
+    SumOf (fun i => Atom (A i)) r ↔
+      (∀ i, ∃ h, A i h) ∧ Atom (fun h => ∃ i, A i h) r := by
+  constructor
+  · rintro ⟨u,rfl,m⟩
+    refine ⟨fun i => ?_,fun h => ?_⟩
+    · obtain ⟨x,t⟩ := (u i).live
+      exact ⟨x,(m i x).mp t⟩
+    · exact exists_congr fun i => m i h
+  · rintro ⟨live,t⟩
+    exact ⟨fun i => ⟨A i,live i⟩,Group.ext t,fun _ _ => Iff.rfl⟩
+
+theorem tight_sumOf_atom {I : Type} [Nonempty I] (A : I → HProp Loc) :
+    Tight (SumOf fun i => Atom (A i)) :=
+  fun _ _ h k l => tight_atom _ ((sumOf_atom _ _).mp h).2 ((sumOf_atom _ _).mp k).2 l
+
 /-- The tight evidence may be a separate functional contract. -/
 theorem independent_of (t : Triple P c Q) (hc : Program c)
     (extra : Triple P c D) (tight : Tight D) (R : HCtx Loc) :

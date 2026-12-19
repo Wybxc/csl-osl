@@ -287,6 +287,42 @@ proof includes loops and arbitrary nonempty choices. It adds neither
 runtime code values nor a saved argument table. [Two writes](CSL/CommandIndirectCases.lean)
 show why a correct first read alone cannot justify repeated reads.
 
+### Redeeming a batch of vouchers
+
+A caller supplies an empty head cell `t`, a count `n >= 0` in `p`, a
+denomination `v` in `a`, approval in `q` and balance `k` in `r`.
+Each voucher can be redeemed once or discarded. All these cells are
+distinct. The [linked version](CSL/CommandVouchers.lean) first creates
+one link per voucher. Once issuance finishes it reuses the count cell
+to unlink nodes and to hold the payment service's temporary pointer.
+
+```text
+while 0 < *p do { *t := alloc(*t); *p := *p - 1 }
+*p := unit
+while *t != unit do {
+  *p := *t; *t := **t; free(*p); *p := unit
+  choose(settle(p,q,r,prepare), skip)
+}
+```
+
+The [loop proof](CSL/CommandRedeem.lean) combines the complete
+contributions of the two choices. The final balances are exactly
+`k + j*v` for every integer `0 <= j <= n`. No node or temporary
+payment cell remains. Both `t` and `p` contain unit. Equal balances may
+coincide, so this contract does not count paths. The [source checks](CSL/CommandVoucherCases.lean)
+include a preparation library with two allocation strategies and
+a malformed chain. A self-link lets a skipped payment expose a
+dangling head on the next iteration.
+
+A [counter](CSL/CommandVoucherRun.lean) instead decrements `p` and
+chooses between `*r := *r + *a` and `skip` at each step. It clears `p`
+at the end. This implementation cannot lend its live count to a
+service. On the same approved inputs the [replacement theorem](CSL/CommandVoucherPay.lean)
+allows either implementation before **any** suffix. Counts, amounts,
+balances and extra caller data can vary together across the group.
+There is no uniform bound on the counts. The independent frame proof
+uses exact answers per batch even if the public contract is weaker.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

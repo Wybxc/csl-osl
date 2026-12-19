@@ -72,10 +72,6 @@ theorem chooseLedger_spec (prog : Program run)
     ((post_selected κ x y n k l true prog (spec x n k true true)).plus
       (post_selected κ y x n l k false prog (spec y n l true false)))
 
-private theorem prepend {p : Loc} {w : Value Loc} {h : Heap Loc} {G : HProp Loc}
-    (fresh : h.get p = none) (rest : G h) :
-    hsep (pt (.loc p) w) G (h.put p (some w)) := (cell_split p).mpr ⟨_,fresh,rest,rfl⟩
-
 /-- The joint specification actually has an input, for every amount
 and both balances, at any wiring with seven different cells. -/
 theorem twoLedgers_live (distinct : [κ 4,κ 0,κ 1,κ 2,κ 3,x,y].Nodup) :
@@ -83,7 +79,7 @@ theorem twoLedgers_live (distinct : [κ 4,κ 0,κ 1,κ 2,κ 3,x,y].Nodup) :
   suffices ∃ h, twoLedgers κ x y n k l h from ⟨⟨_,this⟩,fun _ => Iff.rfl⟩
   simp only [twoLedgers,request,hsep_assoc]
   have last : pt (.loc y) (.int l) (Heap.cell y (.int l)) := ⟨_,rfl,rfl⟩
-  refine ⟨_,prepend ?_ (prepend ?_ (prepend ?_ (prepend ?_ (prepend ?_ (prepend ?_ last)))))⟩
+  refine ⟨_,cell_intro ?_ (cell_intro ?_ (cell_intro ?_ (cell_intro ?_ (cell_intro ?_ (cell_intro ?_ last)))))⟩
   all_goals
     simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,not_false_eq_true,
       or_false,not_or,List.nodup_nil,and_true] at distinct

@@ -37,6 +37,16 @@ theorem hsep_assoc (F G K : HProp Loc) : hsep (hsep F G) K = hsep F (hsep G K) :
 theorem hsep_swap (F G K : HProp Loc) : hsep F (hsep G K) = hsep G (hsep F K) := by
   rw [← hsep_assoc,hsep_comm F G,hsep_assoc]
 
+theorem hsep_exists {I : Type} (F : HProp Loc) (G : I → HProp Loc) :
+    hsep F (fun h => ∃ i, G i h) = fun h => ∃ i, hsep F (G i) h := by
+  funext h
+  apply propext
+  constructor
+  · rintro ⟨a,b,d,rfl,m,i,t⟩
+    exact ⟨i,a,b,d,rfl,m,t⟩
+  · rintro ⟨i,a,b,d,rfl,m,t⟩
+    exact ⟨a,b,d,rfl,m,i,t⟩
+
 namespace Cmd
 variable {p w old : Value Loc} {h : Heap Loc} {e : Expr Loc}
 
@@ -69,6 +79,10 @@ theorem cell_split (q : Loc) :
   · rintro ⟨f,u,b,rfl⟩
     exact ⟨Heap.cell q w,f,(Heap.emp_disj f).put u _,by
       simpa [Heap.cell] using Heap.put_join (h := Heap.emp) u (some w),rfl,b⟩
+
+theorem cell_intro {p : Loc} {w : Value Loc} {h : Heap Loc} {G : HProp Loc}
+    (fresh : h.get p = none) (rest : G h) :
+    hsep (pt (.loc p) w) G (h.put p (some w)) := (cell_split p).mpr ⟨_,fresh,rest,rfl⟩
 
 theorem slot_val (q : Loc) (m : h.get q = some w) : slot (val (.loc q)) h = some q := by
   simp [slot,val,m]
