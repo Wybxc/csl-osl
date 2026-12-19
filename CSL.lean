@@ -33,3 +33,4 @@ import CSL.Result
 import CSL.HandleScope
 import CSL.JointTests
 import CSL.BranchClients
+import CSL.Notification

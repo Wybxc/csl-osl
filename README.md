@@ -357,6 +357,30 @@ can be combined at the policy offering all fresh addresses. This uses
 program construction. Comparing normal results at this policy alone
 would be unsound.
 
+### Which heaps does the comparison need?
+
+Keep the input value fixed. Every safe finite heap contains a
+[minimal safe heap](CSL/Footprints.lean). Agreement there extends to
+every safe heap because both programs see the same transformed policy.
+These heaps form the least safe family generating the domain by
+disjoint extension. Additional reasoning such as symmetry could
+reduce tests further.
+
+For [read, write and free](CSL/AccessClients.lean), exactly the ordinary
+one-cell specifications characterize replacement. A buffered read can
+use a private allocation, return its content and release it. A caller
+can still free the original mailbox. A product frame transfers from
+the direct read even for a functional postcondition chosen by the caller.
+
+A [notification](CSL/Notification.lean) compares a fresh address with a
+saved pointer. On a match it sets a flag. The original releases the
+temporary cell first. Owning either the saved address or the flag is
+enough. For distinct addresses each single cell is minimal. With only
+an initially false flag, the [strongest public postcondition](CSL/Admission.lean)
+allows every nonempty subset of the two flag states. The local comparison
+still works. Delaying release preserves all contracts and additionally
+avoids a fault if the two addresses coincide on an empty heap.
+
 ## How much does the input type matter?
 
 Changing the input type makes a difference. For the two linked

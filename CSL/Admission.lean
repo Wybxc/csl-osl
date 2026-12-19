@@ -66,5 +66,51 @@ theorem Triple.admit_upper (t : Triple P f Q) (closed : Fusion P ⊢ᶜ P)
   exact (show Triple P f (Reach P f) from
     triple_iff_reach.mpr ⟨ok,fun _ u => u⟩).test b _ p
 
+/-- An upper atom is the strongest public contract exactly when every
+allowed row can be the entire output of some admissible execution group.
+Input fusion is enough. No closure is required of a client postcondition. -/
+theorem reach_upper_iff {P : Ctx Loc} {c : Comp Loc} {φ : Value Loc → HProp Loc}
+    (t : Triple P c (Upper (Atom φ))) (closed : Fusion P ⊢ᶜ P) :
+    Reach P c = Upper (Atom φ) ↔ ∀ y, row φ y → Reach P c (Group.one y) := by
+  constructor
+  · rintro e y m; rw [e]; exact upper_atom.mpr (by rintro _ rfl; exact m)
+  · intro one
+    funext r; apply propext
+    refine ⟨fun h => reach_le t h,?_⟩
+    intro h
+    let I := {y // r.has y}
+    obtain ⟨x,m⟩ := r.live
+    letI : Nonempty I := ⟨⟨x,m⟩⟩
+    apply reach_fusion closed
+    refine ⟨I,inferInstance,fun i => Group.one i.val,?_,fun i => one _ (upper_atom.mp h i.property)⟩
+    apply Group.ext; intro y
+    exact ⟨fun u => ⟨⟨y,u⟩,rfl⟩,by rintro ⟨i,rfl⟩; exact i.property⟩
+
+/-- When both endpoints are singletons, any nonempty contributing
+policy realizes the complete desired outcome by itself. -/
+theorem reach_point_iff {c : Comp Loc} {x y : Row Loc} :
+    Reach (AtRow x) c (Group.one y) ↔ ∃ a, ∀ z, c x a z ↔ z = some y := by
+  constructor
+  · rintro ⟨X,⟨r,m,h⟩,u⟩
+    obtain ⟨a,w,p,t⟩ := (exit_iff u y).mp rfl
+    have e : w = x := (h w).mp (seen m p)
+    subst w
+    refine ⟨a,?_⟩
+    rintro (_|z)
+    · exact iff_of_false (step_safe u p) (by simp)
+    · exact ⟨fun g => congrArg some (show z = y from (exit_iff u z).mpr ⟨a,x,p,g⟩),
+        fun e => e.symm ▸ t⟩
+  · rintro ⟨a,b⟩
+    have m := fixed_sees a (Group.one x)
+    refine ⟨_,⟨_,m,fun _ => Iff.rfl⟩,sees_extend m ?_ ?_⟩
+    · rintro _ _ ⟨rfl,w,rfl,e⟩ bad
+      cases Option.some.inj e
+      cases (b _).mp bad
+    · intro z
+      constructor
+      · rintro rfl; exact ⟨_,_,⟨rfl,x,rfl,rfl⟩,(b _).mpr rfl⟩
+      · rintro ⟨_,_,⟨rfl,w,rfl,e⟩,p⟩
+        cases Option.some.inj e; exact Option.some.inj ((b _).mp p)
+
 end
 end CSL

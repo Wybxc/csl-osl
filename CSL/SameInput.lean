@@ -180,7 +180,6 @@ theorem choice_iff_same_input {e : Var → Expr Loc} :
   apply all
   exact (compare_branch e k safe).mpr (fun _ _ => rfl)
 
-
 /-- An existing public weakest precondition expresses the largest
 rowwise safe domain. It includes rows with no normal result. -/
 theorem wp_with_unit {r : Cap Loc} :
@@ -210,23 +209,21 @@ private theorem observe_one (c : Comp Loc) (x : Row Loc) (a : Allocator Loc) :
     · cases Option.some.inj m; exact h
   · exact fun h => ⟨a,.inr ⟨x,⟨rfl,x,rfl,rfl⟩,h⟩⟩
 
-/-- One finite comparison on the maximal safe domain reads off
-pointwise agreement there. The reference and candidate can themselves
-be infinitary. -/
-theorem all_entries_test :
-    Triple (wp (either (constVal .unit) f) (fun _ => True))
+/-- An upper atom lets the caller isolate any one admitted row, even
+when more than one such row is available. -/
+theorem compare_on_upper {φ : Value Loc → HProp Loc}
+    (ok : ∀ x, row φ x → ∀ a, ¬ f x a none) :
+    Triple (Upper (Atom φ))
       (either (g ;; CSL.ret (.pair (.bool false)))
         (either (constVal .unit) (f ;; CSL.ret (.pair (.bool true))))) sameReplies ↔
-    Refines g f := by
-  have safe (X) (p : Sat (observe X) (wp (either (constVal .unit) f) (fun _ => True))) :
-      ¬ observe (extend f X) none := by
-    obtain ⟨r,h,t⟩ := p
-    exact safe_extend h (fun a x m => wp_with_unit.mp t x (seen h m) a)
+    ∀ x, row φ x → g x = f x := by
+  have safe (X) (p : Sat (observe X) (Upper (Atom φ))) : ¬ observe (extend f X) none := by
+    obtain ⟨_,h,t⟩ := p
+    exact safe_extend h (fun a x m => ok x (upper_atom.mp t (seen h m)) a)
   rw [compare_replies safe]
   constructor
-  · intro t x ok
-    have m : wp (either (constVal .unit) f) (fun _ => True) (Group.one x) :=
-      wp_with_unit.mpr (by rintro _ rfl; exact ok)
+  · intro t x hx
+    have m : Upper (Atom φ) (Group.one x) := upper_atom.mpr (by rintro _ rfl; exact hx)
     funext a
     have h := t _ ⟨_,fixed_sees a _,m⟩
     rw [observe_one,observe_one] at h
@@ -238,7 +235,29 @@ theorem all_entries_test :
     apply or_congr Iff.rfl
     apply exists_congr; intro x
     apply and_congr_right; intro u
-    rw [t x (wp_with_unit.mp m x (seen h u))]
+    rw [t x (upper_atom.mp m (seen h u))]
+
+theorem compare_program (u e : Var → Expr Loc) :
+    fromInput (fun x => choose (pair (bool false) (u x))
+      (choose unit (pair (bool true) (e x)))) =
+    either (fromInput u ;; CSL.ret (.pair (.bool false)))
+      (either (constVal .unit) (fromInput e ;; CSL.ret (.pair (.bool true)))) := by
+  rw [fromInput_choose,fromInput_choose,pair_bit,pair_bit]; rfl
+
+/-- One finite comparison on the maximal safe domain reads off
+pointwise agreement there. The reference and candidate can themselves
+be infinitary. -/
+theorem all_entries_test :
+    Triple (wp (either (constVal .unit) f) (fun _ => True))
+      (either (g ;; CSL.ret (.pair (.bool false)))
+        (either (constVal .unit) (f ;; CSL.ret (.pair (.bool true))))) sameReplies ↔
+    Refines g f := by
+  have eq : wp (either (constVal .unit) f) (fun _ => True) =
+      Upper (Atom fun v h => ∀ a, ¬ f (v,h) a none) := by
+    funext r; apply propext; rw [wp_with_unit,upper_atom]
+    exact ⟨fun m x p => m x p,fun m _ p => m p⟩
+  rw [eq]
+  exact compare_on_upper (fun _ m => m)
 
 /-- Once the two producers agree at every uniformly safe input of
 the reference, even arbitrary semantic suffixes and alternatives
@@ -324,7 +343,7 @@ theorem refinement_by_triples (u e : Var → Expr Loc) :
         Triple (Atom φ) (fromInput fun x =>
           choose (pair (bool false) (u x)) (choose unit (pair (bool true) (e x)))) sameReplies := by
   rw [← all_entries_test]
-  simp only [fromInput_choose,pair_bit]
+  simp only [compare_program,fromInput_choose]
   constructor
   · intro t φ safe
     exact t.strengthen (triple_iff_wp.mp safe)
