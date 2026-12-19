@@ -44,6 +44,14 @@ import CSL.CommandInvoices
 import CSL.CommandInvoiceServices
 import CSL.CommandInvoicePorts
 import CSL.CommandInvoiceOrder
+import CSL.CommandRounds
+import CSL.CommandDelay
+import CSL.CommandRequirement
+import CSL.CommandPoll
+import CSL.CommandDeadline
+import CSL.CommandPollClient
+import CSL.CommandPollPayment
+import CSL.CommandPollCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

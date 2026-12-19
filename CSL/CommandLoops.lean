@@ -24,7 +24,7 @@ theorem mark (p q u : Value Loc) :
     fun _ g => upper_atom.mpr (fun h i => load_cell ((g h).mp i))
   exact (branch_yes (test true) (write true 1)).plus (branch_no (test false) (write false 0))
 
-private theorem load_one {p w : Value Loc} {h : Heap Loc} (m : pt p w h) :
+theorem load_one {p w : Value Loc} {h : Heap Loc} (m : pt p w h) :
     load (val p) h = some w :=
   load_cell (F := emp) (by rwa [hsep_emp])
 

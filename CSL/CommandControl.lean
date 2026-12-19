@@ -50,15 +50,17 @@ private theorem branch_other {h : Heap Loc} (t : e h ≠ some (.bool true))
       · contradiction
     | _ => simp [branch,v]
 
-/-- The right operand of the sequence is needed only in the true case. -/
-private theorem body_mono {g : Cmd Loc} (le : Below g k) :
-    Below (branch e (c ;; g) skip) (branch e (c ;; k) skip) := by
+/-- The guard stays fixed. Only the two selected computations vary. -/
+theorem branch_mono {g f : Cmd Loc} (left : Below g c) (right : Below f k) (e : Expr Loc) :
+    Below (branch e g f) (branch e c k) := by
   intro h a z
-  by_cases t : e h = some (.bool true)
-  · rw [branch,branch,t]
-    exact (Below.refl c).seq le h a z
-  · rw [branch_other t (c ;; g) (c ;; k)]
-    exact id
+  unfold branch
+  cases e h with
+  | none => exact id
+  | some v =>
+    cases v with
+    | bool b => cases b; exact right h a z; exact left h a z
+    | _ => exact id
 
 theorem loop_unfold (e : Expr Loc) (c : Cmd Loc) :
     loop e c = branch e (c ;; loop e c) skip := by
@@ -90,7 +92,9 @@ theorem loop_least (pre : Below (branch e (c ;; k) skip) k) : Below (loop e c) k
   have bound (n) : Below (approx e c n) k := by
     induction n with
     | zero => exact fun _ _ _ u => False.elim u
-    | succ _ ih => exact fun h a z u => pre h a z (body_mono ih h a z u)
+    | succ _ ih =>
+      intro h a z u
+      exact pre h a z (branch_mono ((Below.refl c).seq ih) (Below.refl Cmd.skip) e h a z u)
   rintro h a z ⟨n,u⟩
   exact bound n h a z u
 
@@ -124,21 +128,19 @@ theorem loop_no_exit
     · exact step_safe out t bad
     · exact ih out k (step.mpr ⟨h,t,run⟩) next
 
-/-- The live part provides progress. The invariant part need not
-terminate and contributes nothing to the postcondition. -/
-theorem loop_invariant_sum
-    (test : I ⊢ᶜ Upper (Atom (fun h => e h = some (.bool true))))
-    (body : Triple I c I) (live : Triple P (loop e c) Q) :
-    Triple (Plus I P) (loop e c) Q := by
+/-- A nonempty input contribution on which there is neither a fault
+nor a normal exit can be kept without asking it for progress. -/
+theorem no_exit_sum
+    (silent : ∀ ⦃s⦄, I s → ∀ ⦃h⦄, s.has h → ∀ a z, ¬ c h a z)
+    (live : Triple P c Q) : Triple (Plus I P) c Q := by
   rintro X ⟨r,m,u⟩
   obtain ⟨s,t,rfl,i,p⟩ := plus_iff.mp u
-  have left := restrict_sees m (show s ≤ s.union t from fun _ x => .inl x)
   have right := restrict_sees m (show t ≤ s.union t from fun _ x => .inr x)
   obtain ⟨v,h,q⟩ := live.run right p
   refine ⟨v,sees_extend m ?_ ?_,q⟩
   · intro a x j
     rcases seen m j with l|g
-    · exact loop_no_exit test body left i ((restrict_mem ..).mpr ⟨j,l⟩) _
+    · exact silent i l a _
     · exact step_safe h ((restrict_mem ..).mpr ⟨j,g⟩)
   · intro y
     rw [exit_iff h]
@@ -147,8 +149,17 @@ theorem loop_invariant_sum
       exact ⟨a,x,restrict_sub _ _ j,b⟩
     · rintro ⟨a,x,j,b⟩
       rcases seen m j with l|g
-      · exact (loop_no_exit test body left i ((restrict_mem ..).mpr ⟨j,l⟩) _ b).elim
+      · exact (silent i l a _ b).elim
       · exact ⟨a,x,(restrict_mem ..).mpr ⟨j,g⟩,b⟩
+
+/-- The live part provides progress. The invariant part need not
+terminate and contributes nothing to the postcondition. -/
+theorem loop_invariant_sum
+    (test : I ⊢ᶜ Upper (Atom (fun h => e h = some (.bool true))))
+    (body : Triple I c I) (live : Triple P (loop e c) Q) :
+    Triple (Plus I P) (loop e c) Q :=
+  no_exit_sum (fun s u h j a =>
+    loop_no_exit test body (spread_sees s) u (a := a) (h := h) ⟨h,j,rfl⟩) live
 
 end
 end CSL.Cmd

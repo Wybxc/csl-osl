@@ -362,6 +362,41 @@ stored non-pointer cells that can change on any normal exit. It does
 not limit the length of a pointer chain or the amount of information
 stored in a single integer.
 
+### A deadline in the polling client
+
+An invoice should be paid only on approval before a cutoff `L`.
+The answer starts at unit and the retry count at zero.
+
+```text
+while *q == unit do
+  choose(answer, *d := *d + 1)
+if (if *d < L then *q else false) then credit(a,r) else free(a)
+free(q)
+free(d)
+```
+
+[Two polling services](CSL/CommandPoll.lean) allow every finite
+delay and both decisions for positive `L`. One can answer either
+way at every delay. The other approves exactly when the deadline
+has passed or been reached. Their [marginal guarantees](CSL/CommandDeadline.lean)
+agree. Only the first permits a timely approval.
+
+With a [credit library](CSL/CommandInvoiceServices.lean) that consumes
+the invoice, the [client](CSL/CommandPollPayment.lean) needs both
+effective decisions to reach both balances for a nonzero amount.
+Under the marginal guarantees, a single timely approval suffices
+since a response at time `L` already forces the unpaid balance.
+This [converse](CSL/CommandRequirement.lean) concerns the actual
+prefix with caller resources present. The [source examples](CSL/CommandPollCases.lean)
+include allocation, cleanup and an independent frame. For a zero
+amount both contributions may be the same ledger.
+
+The [round rule](CSL/CommandRounds.lean) demands a genuine exit and
+retry contribution at each round. It places no bound on retries and
+makes no fairness claim. A [one-cell example](CSL/CommandDelay.lean)
+implements the unbounded choice of a natural number with a binary
+choice in a loop. The equality includes faults at invalid slots.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

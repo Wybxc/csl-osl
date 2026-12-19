@@ -17,21 +17,29 @@ def staged (θ : Fin 2 → Loc) : Cmd Loc :=
   let r := Value.loc (θ 1)
   [cmd| *a := alloc(*a) ;; choose((*r := *r + **a),skip) ;; free(*a) ;; free(a)]
 
+private theorem add (a r : Value Loc) (v k : Int) :
+    Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k)))))
+    [cmd| *r := *r + *a]
+    (Upper (Atom (hsep (pt a (.int v)) (pt r (.int (k+v)))))) := by
+  rw [hsep_comm,hsep_comm (pt a _) (pt r (.int (k+v)))]
+  apply assign_upper
+  intro h m
+  have balance := load_cell m
+  rw [hsep_comm] at m
+  exact ⟨rfl,by simp [arith,balance,load_cell m]⟩
+
+/-- Unconditional credit, with the same cleanup as the optional library. -/
+theorem credit_direct (a r : Value Loc) (v k : Int) :
+    Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k)))))
+      [cmd| *r := *r + *a ;; free(a)] (Upper (Atom (pt r (.int (k+v))))) :=
+  (add a r v k).bind (dispose_upper a (.int v) _)
+
 theorem direct_spec : Source (direct (Loc := Loc)) ∧ Contract (direct (Loc := Loc)) := by
   constructor
   · unfold direct
     cmd_source
   intro θ v k a r
-  have credit : Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k)))))
-      [cmd| *r := *r + *a]
-      (Upper (Atom (hsep (pt a (.int v)) (pt r (.int (k+v)))))) := by
-    rw [hsep_comm,hsep_comm (pt a _) (pt r (.int (k+v)))]
-    apply assign_upper
-    intro h m
-    have balance := load_cell m
-    rw [hsep_comm] at m
-    exact ⟨rfl,by simp [arith,balance,load_cell m]⟩
-  exact (credit.either (skip_spec _)).bind
+  exact ((add a r v k).either (skip_spec _)).bind
     ((dispose_upper a (.int v) _).plus (dispose_upper a (.int v) _))
 
 private theorem close (a r : Value Loc) (v k : Int) :
@@ -46,34 +54,44 @@ private theorem close (a r : Value Loc) (v k : Int) :
   rw [hsep_swap] at m
   exact load_cell m
 
+private theorem add_copy (a r : Value Loc) (v k : Int) :
+    let pending (b : Int) := Upper (Atom (fun h => ∃ x,
+      hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int b))) h))
+    Triple (pending k) [cmd| *r := *r + **a] (pending (k+v)) := by
+  apply upper_exists
+  intro x
+  suffices Triple (Upper (Atom (hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int k))))))
+      [cmd| *r := *r + **a]
+      (Upper (Atom (hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int (k+v))))))) from
+    this.weaken (fun _ u => upper_atom.mpr fun _ m => ⟨x,upper_atom.mp u m⟩)
+  simp only [hsep_comm (pt x _) (pt r _),hsep_swap (pt a _) (pt r _)]
+  apply assign_upper
+  intro h m
+  have balance := load_cell m
+  rw [hsep_swap] at m
+  have handle := load_cell m
+  rw [← hsep_assoc,hsep_comm] at m
+  have amount : [operand| **a] h = some (.int v) := by
+    rw [load,handle]
+    exact load_cell m
+  exact ⟨rfl,by simp [arith,balance,amount]⟩
+
+theorem credit_staged (a r : Value Loc) (v k : Int) :
+    Triple (Upper (Atom (hsep (pt a (.int v)) (pt r (.int k)))))
+      [cmd| *a := alloc(*a) ;; *r := *r + **a ;; free(*a) ;; free(a)]
+      (Upper (Atom (pt r (.int (k+v))))) := by
+  have start := allocate a (.int v) (.int v) (pt r (.int k)) (e := [operand| *a])
+    (fun _ m => load_cell m)
+  exact start.bind ((add_copy a r v k).bind (close a r v (k+v)))
+
 theorem staged_spec : Source (staged (Loc := Loc)) ∧ Contract (staged (Loc := Loc)) := by
   constructor
   · unfold staged
     cmd_source
   intro θ v k a r
-  let pending (b : Int) := Upper (Atom (fun h => ∃ x,
-    hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int b))) h))
-  have credit : Triple (pending k) [cmd| *r := *r + **a] (pending (k+v)) := by
-    apply upper_exists
-    intro x
-    suffices Triple (Upper (Atom (hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int k))))))
-        [cmd| *r := *r + **a]
-        (Upper (Atom (hsep (pt a x) (hsep (pt x (.int v)) (pt r (.int (k+v))))))) from
-      this.weaken (fun _ u => upper_atom.mpr fun _ m => ⟨x,upper_atom.mp u m⟩)
-    simp only [hsep_comm (pt x _) (pt r _),hsep_swap (pt a _) (pt r _)]
-    apply assign_upper
-    intro h m
-    have balance := load_cell m
-    rw [hsep_swap] at m
-    have handle := load_cell m
-    rw [← hsep_assoc,hsep_comm] at m
-    have amount : [operand| **a] h = some (.int v) := by
-      rw [load,handle]
-      exact load_cell m
-    exact ⟨rfl,by simp [arith,balance,amount]⟩
   have start := allocate a (.int v) (.int v) (pt r (.int k)) (e := [operand| *a])
     (fun _ m => load_cell m)
-  exact start.bind ((credit.either (skip_spec _)).bind
+  exact start.bind (((add_copy a r v k).either (skip_spec _)).bind
     ((close a r v (k+v)).plus (close a r v k)))
 
 end
