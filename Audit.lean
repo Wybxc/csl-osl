@@ -340,3 +340,21 @@ run_cmd do
 #print axioms CSL.Cache.must_keep_bit
 #print axioms CSL.Cache.contract_needs_correlation
 #print axioms CSL.HeapLang.BindCases.absent_arguments
+
+#print axioms CSL.HeapLang.fromInput_invoke
+#print axioms CSL.HeapLang.fromInput_var
+#print axioms CSL.HeapLang.fromInput_choices
+#print axioms CSL.HeapLang.fromInput_pair
+#print axioms CSL.HeapLang.compare_pair
+#print axioms CSL.HeapLang.permute_flags
+#print axioms CSL.HeapLang.paired_flags
+#print axioms CSL.HeapLang.compare_flags
+#print axioms CSL.HeapLang.release_pair
+#print axioms CSL.HeapLang.load_pair
+#print axioms CSL.HeapLang.release_saved
+#print axioms CSL.HeapLang.load_release
+#print axioms CSL.HeapLang.buffer
+#print axioms CSL.HeapLang.buffer_frame
+#print axioms CSL.HeapLang.clear_branch
+#print axioms CSL.HeapLang.load_input
+#print axioms CSL.HeapLang.allocation_needs_pairing

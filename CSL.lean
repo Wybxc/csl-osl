@@ -17,3 +17,4 @@ import CSL.ReflectionCases
 import CSL.RefreshCases
 import CSL.BindCases
 import CSL.HidingCases
+import CSL.Scope

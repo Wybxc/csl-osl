@@ -194,6 +194,15 @@ at least as many distinct witness values, even with just two labels.
 [A cache client](CSL/HidingCases.lean) needs one shared bit to guarantee
 both readbacks. These results leave the core group bind unchanged.
 
+[Scope tests](CSL/Scope.lean) distinguish a lexical variable from the
+value crossing a contract boundary. The source can still say
+`let: y := !p in Free p ;; y`. At the cut the proof uses `(p,!p)` and
+then `Free (Fst z) ;; Snd z`. The two programs agree on all outcomes at
+each policy. A Boolean example explains why two exact endpoint types
+alone need not determine which input produced which output. A separate
+allocation example shows why a contract must be able to relate each
+returned pointer to its own heap.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
