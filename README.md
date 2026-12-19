@@ -184,6 +184,16 @@ outcomes. With arbitrary semantic assertions this recovers exactly the
 cuts available to group contracts. It still has the [public cut
 limitation](CSL/Cut.lean) when a client relies on hidden policy information.
 
+[Dependent postconditions](CSL/Hiding.lean) give a short derived rule
+when the intermediate atom fixes the possible arguments and their heap
+groups. Hide only *active* arguments inside the result atom. An outer
+logical witness can correlate the different calls. Independent predicates
+on heap groups are lossless exactly when whole fibers can be recombined
+at fixed support. Covering a diagonal of distinct heap groups requires
+at least as many distinct witness values, even with just two labels.
+[A cache client](CSL/HidingCases.lean) needs one shared bit to guarantee
+both readbacks. These results leave the core group bind unchanged.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |

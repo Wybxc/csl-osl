@@ -325,3 +325,18 @@ run_cmd do
 #print axioms CSL.HeapLang.BindCases.missing_fiber
 #print axioms CSL.HeapLang.BindCases.fallback_one
 #print axioms CSL.HeapLang.BindCases.recovered
+
+#print axioms CSL.Triple.bind_atom
+#print axioms CSL.to_recombine
+#print axioms CSL.recombine_mono
+#print axioms CSL.recombine_twice
+#print axioms CSL.factor_by_value_iff
+#print axioms CSL.Triple.bind_cases
+#print axioms CSL.factor_cut_iff
+#print axioms CSL.diagonal_cover
+#print axioms CSL.Cache.readback_code
+#print axioms CSL.Cache.offer_spec
+#print axioms CSL.Cache.offer_read
+#print axioms CSL.Cache.must_keep_bit
+#print axioms CSL.Cache.contract_needs_correlation
+#print axioms CSL.HeapLang.BindCases.absent_arguments
