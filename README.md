@@ -705,6 +705,42 @@ group alone cannot replace the upper-bound premise. A [waiting
 caller](CSL/CommandResourceWait.lean) can disappear while another
 caller returns.
 
+### What does a final size check certify?
+
+Test the managed client for safety, group progress, and exactly two
+cells on every normal exit. The test does not name the two keys or
+constrain their contents. With the same port and private-root hypotheses
+as above, [this test](CSL/CommandManagedTest.lean) is equivalent to
+the standalone release requirement on the reviewer. The initial root
+may hold any value from a nonempty domain, even a single dangling
+address. In the proof the smallest legal continuation already leaves
+two cells. Ordinary frame preserves any surplus. The initial test group
+can include requests that never return individually.
+
+The [examples](CSL/CommandManagedCases.lean) include a reviewer that
+rejects a claim but leaks the ledger. The log beside that extra cell
+still satisfies its full contract, while the size test fails. Another
+reviewer can pass the test without meeting its standalone contract
+when the input contains a dangling name for the root. The test certifies
+release obligations. It does not specify which requests deserve approval.
+
+[Opening versus supplying a slot](CSL/CommandOpening.lean) is also
+useful independently of this test. Given any standalone contract
+`{P} k {Q}` for a constructed command, the following are equivalent
+for **every** joint postcondition R.
+
+```text
+{ (d ↦ old) • P }  *d := alloc(w); k  { R }
+{ (∃t. d ↦ t * t ↦ w) • P }       k  { R }
+```
+
+One can force the first offer separately for each supplied occurrence.
+The new cell remains live beside the local call, keeping later queries
+away from the initial heap. The proof preserves the complete outcome
+and uses the triple once on the entire group. Without the standalone
+premise, [immediate reuse](CSL/CommandOpeningReuse.lean) can invalidate
+this replacement even when the root has the same value at both queries.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

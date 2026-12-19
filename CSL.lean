@@ -113,6 +113,10 @@ import CSL.CommandLogPrivate
 import CSL.CommandMarked
 import CSL.CommandLogProjection
 import CSL.CommandLogClient
+import CSL.CommandOpening
+import CSL.CommandOpeningReuse
+import CSL.CommandManagedTest
+import CSL.CommandManagedCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

@@ -66,7 +66,7 @@ theorem match_ledger (q r d : Loc) :
       apply (release.bind finish).weaken
       exact fun _ m => upper_atom.mpr fun _ i => .inl (upper_atom.mp m i)
 
-private theorem claim_room (qd : q ≠ d) (rd : r ≠ d) :
+theorem claim_room (qd : q ≠ d) (rd : r ≠ d) :
     Atom (claims q d) ⊢ᶜ Upper (Atom (fun h =>
       ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i : Fin 2, (if i = 0 then q else r) ∈ xs) ∧
         d ∉ xs ∧ within xs h)) := by

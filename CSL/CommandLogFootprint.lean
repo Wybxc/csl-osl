@@ -155,15 +155,13 @@ private theorem log_one (q r d t : Loc) :
   rw [resource_upper_atom,resource_upper_atom] at result
   exact result.weaken cleaned_at
 
-/-- On a supplied workspace, success with no surplus implies precisely
-the local footprint. Only a single policy is needed for this direction. -/
-theorem log_needs (qr : q ≠ r) (qd : q ≠ d) (qt : q ≠ t)
+private theorem log_minimum (qr : q ≠ r) (qd : q ≠ d) (qt : q ≠ t)
     (rd : r ≠ d) (rt : r ≠ t) (dt : d ≠ t)
     (ptr : h.get d = some (.loc t)) (slotVal : h.get t = some .unit)
     (a : Allocator Loc)
     (safe : ¬ logTo (.loc q) (.loc r) (load (val (.loc d))) h a none)
-    (finish : ∀ g, logTo (.loc q) (.loc r) (load (val (.loc d))) h a (some g) →
-      ∃ b, cleaned q d b g) :
+    (minimal : ∀ g f, g.disj f → cleaned q d t g →
+      logTo (.loc q) (.loc r) (load (val (.loc d))) h a (some (g.join f)) → f = Heap.emp) :
     hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
       (pt (.loc d) (.loc t)) h := by
   obtain ⟨l,f,cut,rfl,model,_⟩ :=
@@ -176,9 +174,105 @@ theorem log_needs (qr : q ≠ r) (qd : q ≠ d) (qt : q ≠ t)
     (logTo_source (Loc := Loc) (n := 3) 0 1 (.load (.port 2))).program
       (fun i => if i = 0 then q else if i = 1 then r else d)
   have sim := legal.simulates a l f cut obs.safe
-  have gone := no_surplus (sim.1 step) (upper_atom.mp m i)
-    (finish _ ((sim.2 _).mpr ⟨g,step,rfl⟩))
+  have gone := minimal g f (sim.1 step) (upper_atom.mp m i) ((sim.2 _).mpr ⟨g,step,rfl⟩)
   rwa [gone,Heap.join_emp]
+
+/-- On a supplied workspace, success with no surplus implies precisely
+the local footprint. Only a single policy is needed for this direction. -/
+theorem log_needs (qr : q ≠ r) (qd : q ≠ d) (qt : q ≠ t)
+    (rd : r ≠ d) (rt : r ≠ t) (dt : d ≠ t)
+    (ptr : h.get d = some (.loc t)) (slotVal : h.get t = some .unit)
+    (a : Allocator Loc)
+    (safe : ¬ logTo (.loc q) (.loc r) (load (val (.loc d))) h a none)
+    (finish : ∀ g, logTo (.loc q) (.loc r) (load (val (.loc d))) h a (some g) →
+      ∃ b, cleaned q d b g) :
+    hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
+      (pt (.loc d) (.loc t)) h := by
+  apply log_minimum qr qd qt rd rt dt ptr slotVal a safe
+  exact fun _ _ cut m step => no_surplus cut m (finish _ step)
+
+/-- Only the number of live cells is checked. No distinguished key,
+type of payload, or positive reachability test is specified. -/
+def twoCells : HProp Loc := fun g => ∃ x u y v, hsep (pt x u) (pt y v) g
+
+private theorem two_keys (m : twoCells h) :
+    ∃ x y, x ≠ y ∧ ∀ p, h.get p ≠ none ↔ p = x ∨ p = y := by
+  obtain ⟨_,u,_,v,_,_,cut,rfl,⟨x,rfl,rfl⟩,⟨y,rfl,rfl⟩⟩ := m
+  refine ⟨x,y,?_,?_⟩
+  · rintro rfl; simpa using cut x
+  intro p
+  by_cases px : p = x
+  · subst p; simp
+  by_cases py : p = y
+  · subst p; simp
+  simp [Heap.cell,Heap.get_other _ _ px,Heap.get_other _ _ py,px,py]
+
+theorem twoCells.no_surplus (cut : h.disj f) (m : twoCells h)
+    (result : twoCells (h.join f)) : f = Heap.emp := by
+  obtain ⟨x,y,ne,small⟩ := two_keys m
+  obtain ⟨u,v,_,big⟩ := two_keys result
+  have live (p) (on : h.get p ≠ none) : p = u ∨ p = v :=
+    (big p).mp fun e => on ((Heap.join_none ..).mp e).1
+  have left := live x ((small x).mpr (.inl rfl))
+  have right := live y ((small y).mpr (.inr rfl))
+  apply Heap.ext
+  intro p
+  change f.get p = none
+  apply Classical.byContradiction
+  intro held
+  have pos := (big p).mp fun e => held ((Heap.join_none ..).mp e).2
+  have extra := (cut p).resolve_right held
+  apply (small p).mpr _ extra
+  rcases left with rfl|rfl <;> rcases right with rfl|rfl <;> first
+    | exact (ne rfl).elim
+    | exact pos
+    | exact pos.symm
+
+private theorem close_two (q d t : Loc) :
+    Triple (Upper (Atom (cleaned q d t))) [cmd| free(*#(Value.loc d)) ;; *#(Value.loc d) := #()]
+      (Upper (Atom twoCells)) := by
+  have close := close_frame (.loc d) .unit
+    (Upper (Atom (fun h => ∃ w, pt (.loc q) w h)))
+  rw [resource_upper_atom,resource_upper_atom] at close
+  apply (close.weaken _).strengthen
+  · intro s m
+    apply upper_atom.mpr
+    intro g i
+    obtain ⟨w,v⟩ := upper_atom.mp m i
+    rw [hsep_assoc,hsep_comm (pt (.loc t) .unit)] at v
+    obtain ⟨l,b,cut,e,p,c⟩ := v
+    obtain ⟨x,y,dis,eq,j,r⟩ := c
+    exact ⟨l,b,cut,e,⟨w,p⟩,t,x,y,dis,eq,j,.unit,r⟩
+  · intro s m
+    apply upper_atom.mpr
+    intro g i
+    obtain ⟨x,y,cut,e,⟨w,p⟩,v⟩ := upper_atom.mp m i
+    exact ⟨_,w,_,_,x,y,cut,e,p,v⟩
+
+/-- Returning the target and checking only the final heap size is
+enough. Any extra cell survives the whole local continuation. -/
+theorem closed_log_needs (qr : q ≠ r) (qd : q ≠ d) (qt : q ≠ t)
+    (rd : r ≠ d) (rt : r ≠ t) (dt : d ≠ t)
+    (ptr : h.get d = some (.loc t)) (slotVal : h.get t = some .unit)
+    (a : Allocator Loc)
+    (safe : ¬ (logTo (.loc q) (.loc r) (load (val (.loc d))) ;;
+      [cmd| free(*#(Value.loc d)) ;; *#(Value.loc d) := #()]) h a none)
+    (finish : ∀ g, (logTo (.loc q) (.loc r) (load (val (.loc d))) ;;
+      [cmd| free(*#(Value.loc d)) ;; *#(Value.loc d) := #()]) h a (some g) → twoCells g) :
+    hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
+      (pt (.loc d) (.loc t)) h := by
+  apply log_minimum qr qd qt rd rt dt ptr slotVal a
+    (fun bad => safe (seq_fault.mpr (.inl bad)))
+  intro g f cut m step
+  obtain ⟨s,obs,bound⟩ := (close_two q d t).test (a.down f) g
+    (upper_atom.mpr (by rintro _ rfl; exact m))
+  obtain ⟨u,i⟩ := s.live
+  have exit := (obs.mem u).mpr i
+  have made : Program [cmd| free(*#(Value.loc d)) ;; *#(Value.loc d) := #()] :=
+    .seq (.free (.load (.val _))) (.store (.val _) (.val _))
+  have sim := made.simulates a g f cut obs.safe
+  exact twoCells.no_surplus (sim.1 exit) (upper_atom.mp bound i)
+    (finish _ (seq_normal.mpr ⟨_,step,(sim.2 _).mpr ⟨u,exit,rfl⟩⟩))
 
 end
 end CSL.Cmd.Settlement

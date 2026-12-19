@@ -1575,3 +1575,22 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.logged_claim
 #print axioms CSL.Cmd.Settlement.managed_reused
 #print axioms CSL.Cmd.Settlement.logged_claim_ready
+
+#print axioms CSL.Cmd.Triple.replay_resource
+#print axioms CSL.Cmd.supplied_of_allocated
+#print axioms CSL.Cmd.allocate_iff
+#print axioms CSL.Cmd.Source.test_supplied
+#print axioms CSL.Cmd.Source.open_iff
+#print axioms CSL.Cmd.retryOld_source
+#print axioms CSL.Cmd.retry_old_stable
+#print axioms CSL.Cmd.recycled_opening
+#print axioms CSL.Cmd.Settlement.twoCells.no_surplus
+#print axioms CSL.Cmd.Settlement.closed_log_needs
+#print axioms CSL.Cmd.Settlement.recover_decisions
+#print axioms CSL.Cmd.Settlement.claim_room
+#print axioms CSL.Cmd.Settlement.managed_required
+#print axioms CSL.Cmd.Settlement.evidence_two
+#print axioms CSL.Cmd.Settlement.managed_iff
+#print axioms CSL.Cmd.Settlement.claim_size_iff
+#print axioms CSL.Cmd.Settlement.dangling_managed
+#print axioms CSL.Cmd.Settlement.forgotten_ledger

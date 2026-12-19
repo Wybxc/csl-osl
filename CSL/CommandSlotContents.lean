@@ -72,6 +72,55 @@ private theorem overwrite_run (made : Program c) (a b : Allocator Loc) (u : Valu
   · rintro ⟨_,⟨g,i,rfl⟩,m⟩
     exact ⟨_,⟨g,i,rfl⟩,by rwa [erase g i ((beside_cell ..).mp (left.1 i))]⟩
 
+/-- Replace a workspace and its policy separately for each input
+occurrence, preserving the complete outcome. The local projection
+is unchanged and the target triple is invoked once on the whole group. -/
+theorem Triple.replay_resource {F G : HProp Loc}
+    (test : Triple (Resource G P) k R)
+    (move : ∀ s, P s → ∀ h, s.has h → ∀ f, F f → h.disj f → ∀ a,
+      ∃ g b, G g ∧ h.disj g ∧ c (h.join f) a = k (h.join g) b) :
+    Triple (Resource F P) c R := by
+  rintro X ⟨r,obs,s,p,cover,give⟩
+  let Y : Collect Loc (Heap Loc) := fun b z =>
+    ∃ a x h g, X a (some x) ∧ s.has h ∧ G g ∧ h.disj g ∧
+      z = some (h.join g) ∧ c x a = k (h.join g) b
+  have matchX {a x} (j : X a (some x)) :
+      ∃ b y, Y b (some y) ∧ c x a = k y b := by
+    obtain ⟨h,f,cut,rfl,i,v⟩ := cover x (seen obs j)
+    obtain ⟨g,b,m,d,e⟩ := move s p h i f v cut a
+    exact ⟨b,_,⟨a,_,h,g,j,i,m,d,rfl,e⟩,e⟩
+  have keep h (i : s.has h) : ∃ g, h.disj g ∧ G g ∧ ∃ b, Y b (some (h.join g)) := by
+    obtain ⟨f,cut,v,j⟩ := give h i
+    obtain ⟨a,x⟩ := origin obs j
+    obtain ⟨g,b,m,d,e⟩ := move s p h i f v cut a
+    exact ⟨g,d,m,b,a,_,h,g,x,i,m,d,rfl,e⟩
+  obtain ⟨h,i⟩ := s.live
+  obtain ⟨g,_,_,j⟩ := keep h i
+  let u : Group (Heap Loc) := ⟨fun y => ∃ b, Y b (some y),_,j⟩
+  have initial : Sees Y u := by
+    refine ⟨?_,fun _ => Iff.rfl⟩
+    rintro ⟨_,_,_,_,_,_,_,_,_,e,_⟩
+    contradiction
+  have ready : Resource G P u := by
+    refine ⟨s,p,?_,keep⟩
+    rintro _ ⟨_,_,_,l,f,_,m,v,d,eq,_⟩
+    exact ⟨l,f,d,Option.some.inj eq,m,v⟩
+  obtain ⟨w,ok,post⟩ := test.run initial ready
+  refine ⟨w,sees_extend obs ?_ ?_,post⟩
+  · intro a x j
+    obtain ⟨b,y,l,e⟩ := matchX j
+    rw [e]
+    exact step_safe ok l
+  intro y
+  rw [exit_iff ok]
+  constructor
+  · rintro ⟨b,_,⟨a,x,_,_,j,_,_,_,eq,e⟩,run⟩
+    cases Option.some.inj eq
+    exact ⟨a,x,j,by rwa [e]⟩
+  · rintro ⟨a,x,j,run⟩
+    obtain ⟨b,z,l,e⟩ := matchX j
+    exact ⟨b,z,l,by rwa [← e]⟩
+
 /-- One fixed initial content suffices to check all initial contents,
 even when the value depends on the local heap. The final operation k
 must erase the distinction on every possible local exit, under the
@@ -85,66 +134,18 @@ theorem old_slot_iff (made : Program c) (call : Triple P c Q)
       Triple (Resource (pt (.loc t) u) P) (c ;; k) R := by
   constructor
   · exact fun all => all.strengthen (resource_left (fun _ m => ⟨u,m⟩))
-  rintro test X ⟨r,obs,s,p,cover,give⟩
+  intro test
+  apply Triple.replay_resource test
+  rintro s p h i f ⟨w,m⟩ cut a
+  rw [pt_loc] at m
+  subst f
+  have free := (beside_cell ..).mp cut
   obtain ⟨v,out,d⟩ := call.run (spread_sees _) p
-  have move (h) (i : s.has h) (free : h.get t = none) (w) (a) :
-      ∃ b, (c ;; k) (h.join (Heap.cell t w)) a = (c ;; k) (h.join (Heap.cell t u)) b := by
-    obtain ⟨b,pol⟩ := slot_policy a t w
-    have x : spread s (a.down (Heap.cell t w)) (some h) := ⟨h,i,rfl⟩
-    exact ⟨b,overwrite_run made a b u (pol u) free (step_safe out x)
+  obtain ⟨b,pol⟩ := slot_policy a t w
+  have x : spread s (a.down (Heap.cell t w)) (some h) := ⟨h,i,rfl⟩
+  exact ⟨Heap.cell t u,b,by simp,(beside_cell ..).mpr free,
+    overwrite_run made a b u (pol u) free (step_safe out x)
       (fun g j clear => erase v d g ((exit_iff out g).mpr ⟨_,h,x,j⟩) clear w a b (pol u))⟩
-  let T := Heap.cell t u
-  let Y : Collect Loc (Heap Loc) := fun b z =>
-    ∃ a g h, X a (some g) ∧ s.has h ∧ h.get t = none ∧ z = some (h.join T) ∧
-      (c ;; k) g a = (c ;; k) (h.join T) b
-  have matchX {a g} (j : X a (some g)) :
-      ∃ b h, Y b (some h) ∧ (c ;; k) g a = (c ;; k) h b := by
-    obtain ⟨h,f,split,rfl,i,w,m⟩ := cover g (seen obs j)
-    rw [pt_loc] at m
-    subst f
-    have free := (beside_cell ..).mp split
-    obtain ⟨b,e⟩ := move h i free w a
-    exact ⟨b,_,⟨a,_,h,j,i,free,rfl,e⟩,e⟩
-  let group := s.image (fun h => h.join T)
-  have initial : Sees Y group := by
-    constructor
-    · rintro ⟨_,_,_,_,_,_,_,e,_⟩; contradiction
-    intro g
-    constructor
-    · rintro ⟨_,_,_,h,_,i,_,eq,_⟩
-      exact ⟨h,i,Option.some.inj eq⟩
-    · rintro ⟨h,i,rfl⟩
-      obtain ⟨f,split,⟨w,m⟩,j⟩ := give h i
-      rw [pt_loc] at m
-      subst f
-      obtain ⟨a,x⟩ := origin obs j
-      have free := (beside_cell ..).mp split
-      obtain ⟨b,e⟩ := move h i free w a
-      exact ⟨b,a,_,h,x,i,free,rfl,e⟩
-  have ready : Resource (pt (.loc t) u) P group := by
-    have live h (i : s.has h) : h.disj T := by
-      obtain ⟨_,split,⟨w,m⟩,_⟩ := give h i
-      rw [pt_loc] at m
-      subst_vars
-      exact (beside_cell ..).mpr ((beside_cell ..).mp split)
-    refine ⟨s,p,?_,fun h i => ⟨T,live h i,by simp [T],h,i,rfl⟩⟩
-    rintro _ ⟨h,i,rfl⟩
-    exact ⟨h,T,live h i,rfl,i,by simp [T]⟩
-  obtain ⟨w,ok,post⟩ := test.run initial ready
-  refine ⟨w,sees_extend obs ?_ ?_,post⟩
-  · intro a g j
-    obtain ⟨b,h,l,e⟩ := matchX j
-    rw [e]
-    exact step_safe ok l
-  intro y
-  rw [exit_iff ok]
-  constructor
-  · rintro ⟨b,_,⟨a,g,h,j,_,_,eq,e⟩,run⟩
-    cases Option.some.inj eq
-    exact ⟨a,g,j,by rwa [e]⟩
-  · rintro ⟨a,g,j,run⟩
-    obtain ⟨b,h,l,e⟩ := matchX j
-    exact ⟨b,h,l,by rwa [← e]⟩
 
 
 theorem write_old_slot {e : Expr Loc} {v : Value Loc}
