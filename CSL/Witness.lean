@@ -1,0 +1,78 @@
+import CSL.Primitives
+
+/-! Construct executions with just one allocator. These provide counterexamples
+to universal triples without changing the semantics of Triple. -/
+namespace CSL
+noncomputable section
+open Classical
+variable {V : Type} [Space V] {P Q : Ctx V} {c : Comp V}
+
+/-- Choose a specified address when it is free. Otherwise all fresh addresses
+remain available, making the policy total on *every* finite heap. -/
+def prefer (pick : Heap V → Loc V) : Allocator V where
+  offers h p := if h.get (pick h) = none then p = pick h else h.get p = none
+  ready h := by
+    by_cases b : h.get (pick h) = none
+    · exact ⟨pick h,by simp [b]⟩
+    · simpa [b] using h.fresh
+  clear := by
+    intro h p
+    split
+    · rintro rfl; assumption
+    · exact id
+
+@[simp] theorem prefer_free {pick : Heap V → Loc V} {h : Heap V}
+    (e : h.get (pick h) = none) (p : Loc V) :
+    (prefer pick).offers h p ↔ p = pick h := by simp [prefer,e]
+
+def fixed (a : Allocator V) (r : Cap V) : Collect V :=
+  fun b z => b = a ∧ ∃ x, r.has x ∧ z = some x
+
+theorem fixed_sees (a : Allocator V) (r : Cap V) : Sees (fixed a r) r := by
+  constructor
+  · rintro ⟨_,_,_,_,b⟩; contradiction
+  · intro x
+    constructor
+    · rintro ⟨_,_,y,hy,e⟩
+      cases Option.some.inj e
+      exact hy
+    · exact fun h => ⟨a,rfl,x,h,rfl⟩
+
+theorem fixed_exit {a : Allocator V} {r s : Cap V}
+    (h : Sees (extend c (fixed a r)) s) (y : Row V) :
+    s.has y ↔ ∃ x, r.has x ∧ c x a (some y) := by
+  rw [exit_iff h]
+  constructor
+  · rintro ⟨_,x,⟨rfl,z,hz,e⟩,hy⟩
+    cases Option.some.inj e
+    exact ⟨x,hz,hy⟩
+  · rintro ⟨x,hx,b⟩
+    exact ⟨a,x,⟨rfl,x,hx,rfl⟩,b⟩
+
+/-- A single starting state can be tested under any particular allocator. -/
+theorem Triple.test (t : Triple P c Q) (a : Allocator V) (x : Row V)
+    (p : P (Group.one x)) :
+    ∃ s, Represents (c x a) s ∧ Q s := by
+  obtain ⟨s,h,q⟩ := t.run (fixed_sees a _) p
+  refine ⟨s,⟨step_safe h (x := x) (a := a) ⟨rfl,x,rfl,rfl⟩,?_⟩,q⟩
+  intro y; rw [fixed_exit h]
+  exact ⟨fun z => ⟨x,rfl,z⟩,by rintro ⟨_,rfl,z⟩; exact z⟩
+
+theorem Triple.force {x y : Row V} (t : Triple P c Q) (a : Allocator V)
+    (p : P (Group.one x)) (eval : ∀ z, c x a z ↔ z = some y) :
+    Q (Group.one y) := by
+  obtain ⟨s,h,q⟩ := t.test a x p
+  have e : s = Group.one y := by
+    apply Group.ext
+    intro z; rw [← h.mem,eval]
+    exact Option.some.injEq _ _ |>.to_iff
+  exact e ▸ q
+
+theorem Triple.progress {x : Row V} (t : Triple P c Q) (a : Allocator V)
+    (p : P (Group.one x)) : ∃ y, c x a (some y) := by
+  obtain ⟨s,h,_⟩ := t.test a x p
+  obtain ⟨y,hy⟩ := s.live
+  exact ⟨y,(h.mem y).mpr hy⟩
+
+end
+end CSL

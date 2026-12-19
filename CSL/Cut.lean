@@ -1,0 +1,113 @@
+import CSL.Rules
+
+/-! What exactly is lost at a public intermediate assertion?
+All predicates in this file live in the current semantics. No new
+object-language operation or observer of the allocator is introduced. -/
+namespace CSL
+noncomputable section
+variable {V : Type} [Space V] {P Q : Ctx V} {f g k : Comp V}
+
+/-- Exact set of publicly visible intermediate groups of the first call. -/
+def Reach (P : Ctx V) (f : Comp V) : Ctx V := fun r =>
+  ∃ X, Sat (observe X) P ∧ Sees (extend f X) r
+
+def HasCut (P : Ctx V) (f g : Comp V) (Q : Ctx V) :=
+  ∃ M : Ctx V, Triple P f M ∧ Triple M g Q
+
+/-- The second half must be valid also on each *other* indexing of
+the same public intermediate set. Only legal, fault-free indexings count. -/
+def StableCut (P : Ctx V) (f g : Comp V) (Q : Ctx V) :=
+  ∀ X, Sat (observe X) P → ∀ r, Sees (extend f X) r →
+    ∀ Y, Sees Y r → Sat (observe (extend g Y)) Q
+
+/-- A valid sequential call has safe, collectively live intermediate results.
+The first group need not be live at every index. -/
+theorem Triple.reach (t : Triple P (f ;; g) Q) : Triple P f (Reach P f) := by
+  intro X p
+  obtain ⟨s,h,_⟩ := t X p
+  rw [extend_seq] at h
+  have safe : ¬ observe (extend f X) none := by
+    rintro ⟨a,bad⟩
+    exact h.safe ⟨a,(Outcome.fault _ (fun y => g y a)).mpr (.inl bad)⟩
+  have live : ∃ y, observe (extend f X) (some y) := by
+    obtain ⟨z,hz⟩ := s.live
+    obtain ⟨a,y,hy,_⟩ := (exit_iff h z).mp hz
+    exact ⟨y,a,hy⟩
+  let r : Cap V := ⟨_,live⟩
+  have u : Sees (extend f X) r := ⟨safe,fun _ => Iff.rfl⟩
+  exact ⟨r,u,X,p,u⟩
+
+theorem reach_le {M : Ctx V} (a : Triple P f M) : Reach P f ⊢ᶜ M := by
+  rintro r ⟨X,p,h⟩
+  exact (sat_iff h _).mp (a X p)
+
+/-- Necessary and sufficient, even allowing all set-theoretic Ctx predicates. -/
+theorem cut_iff : HasCut P f g Q ↔ Triple P (f ;; g) Q ∧ StableCut P f g Q := by
+  constructor
+  · rintro ⟨M,a,b⟩
+    exact ⟨a.bind b,fun X p r h Y e => b Y ⟨r,e,reach_le a ⟨X,p,h⟩⟩⟩
+  · rintro ⟨t,w⟩
+    refine ⟨Reach P f,t.reach,?_⟩
+    rintro Y ⟨r,e,X,p,h⟩
+    exact w X p r h Y e
+
+def Blind (g : Comp V) := ∀ x a b, g x a = g x b
+
+theorem Blind.obs (h : Blind g) {X Y : Collect V} {r : Cap V}
+    (a : Sees X r) (b : Sees Y r) :
+    observe (extend g X) = observe (extend g Y) := by
+  have one {A B : Collect V} (m : Sees A r) (n : Sees B r) (z) :
+      observe (extend g A) z → observe (extend g B) z := by
+    rintro ⟨u,p⟩
+    rcases (Outcome.bind_mem (A u) (fun x => g x u) z).mp p with ⟨_,bad⟩|⟨x,q,t⟩
+    · exact False.elim (m.safe ⟨u,bad⟩)
+    · obtain ⟨v,w⟩ := origin n (seen m q)
+      exact ⟨v,(Outcome.bind_mem (B v) (fun x => g x v) z).mpr
+        (.inr ⟨x,w,by rw [← h x u v]; exact t⟩)⟩
+  funext z
+  exact propext ⟨one a b z,one b a z⟩
+
+theorem Triple.cut_of_blind (t : Triple P (f ;; g) Q) (b : Blind g) :
+    HasCut P f g Q := by
+  refine cut_iff.mpr ⟨t,?_⟩
+  intro X p r h Y e
+  rw [← b.obs h e,← extend_seq]
+  exact t X p
+
+/-- No assumptions about generated programs in this transfer principle.
+Each normal outcome can be replayed as a singleton by the other computation.
+The compared first computation must be safe and live per individual call. -/
+def Replay (f k : Comp V) :=
+  ∀ x a, (¬ f x a none) ∧ (∃ y, f x a (some y)) ∧
+    ∀ y, f x a (some y) → ∃ b, ∀ z, k x b z ↔ z = some y
+
+def reindex (f k : Comp V) (X : Collect V) : Collect V := fun b z =>
+  ∃ x a y, X a (some x) ∧ f x a (some y) ∧ (∀ w, k x b w ↔ w = some y) ∧ z = some x
+
+theorem Triple.replay (t : Triple P k Q) (sim : Replay f k) : Triple P f Q := by
+  rintro X ⟨r,h,p⟩
+  have a : Sees (reindex f k X) r := by
+    constructor
+    · rintro ⟨_,_,_,_,_,_,_,e⟩; contradiction
+    · intro x; constructor
+      · rintro ⟨b,y,u,z,hx,_,_,e⟩
+        cases Option.some.inj e; exact seen h hx
+      · intro hx
+        obtain ⟨u,hu⟩ := origin h hx
+        obtain ⟨y,hy⟩ := (sim x u).2.1
+        obtain ⟨b,e⟩ := (sim x u).2.2 y hy
+        exact ⟨b,x,u,y,hu,hy,e,rfl⟩
+  obtain ⟨s,l,q⟩ := t.run a p
+  refine ⟨s,sees_extend h (fun u x _ => (sim x u).1) ?_,q⟩
+  intro y; rw [exit_iff l]
+  constructor
+  · rintro ⟨b,x,⟨v,u,z,hx,hz,e,g⟩,hy⟩
+    cases Option.some.inj g
+    cases Option.some.inj ((e _).mp hy)
+    exact ⟨u,x,hx,hz⟩
+  · rintro ⟨u,x,hx,hy⟩
+    obtain ⟨b,e⟩ := (sim x u).2.2 y hy
+    exact ⟨b,x,⟨x,u,y,hx,hy,e,rfl⟩,(e _).mpr rfl⟩
+
+end
+end CSL

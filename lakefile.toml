@@ -1,0 +1,6 @@
+name = "csl-osl"
+version = "0.1.0"
+defaultTargets = ["CSL"]
+
+[[lean_lib]]
+name = "CSL"

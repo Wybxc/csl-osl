@@ -1,0 +1,142 @@
+import CSL
+import Lean
+
+/-! Audit all declarations from the actual imported project modules, including
+private helpers. The build script separately checks that no source module is
+missing from the import closure. -/
+open Lean in
+run_cmd do
+  let h := (← getEnv).header
+  let mut total := 0
+  for mod in h.moduleNames, data in h.moduleData do
+    if (`CSL).isPrefixOf mod then
+      IO.println s!"checked-module {mod}"
+      for c in data.constants do
+        total := total + 1
+        let axs ← collectAxioms c.name
+        for a in axs do
+          unless #[`propext, `Classical.choice, `Quot.sound].contains a do
+            throwError "unexpected axiom {a} in {c.name}"
+  if total == 0 then throwError "no project declarations found"
+  IO.println s!"Axiom audit passed on {total} project declarations."
+
+#print axioms CSL.Prog.simulates
+#print axioms CSL.Triple.bind
+#print axioms CSL.Triple.bounds
+#print axioms CSL.Triple.frame
+
+#print axioms CSL.Triple.fiberwise
+#print axioms CSL.Triple.readFiber
+#print axioms CSL.Triple.common
+#print axioms CSL.Triple.independent
+#print axioms CSL.Receipt.Service.batch_isolated
+#print axioms CSL.Receipt.four_results
+#print axioms CSL.Receipt.alloc_no_common
+#print axioms CSL.Receipt.buffered_no_common
+#print axioms CSL.Receipt.mixed_not_independent
+#print axioms CSL.Receipt.always_loses_decision
+
+#print axioms CSL.cut_iff
+#print axioms CSL.Requery.same_theory
+#print axioms CSL.Requery.client
+#print axioms CSL.Requery.switched_fails
+#print axioms CSL.Requery.no_public_cut
+#print axioms CSL.Requery.total_both
+#print axioms CSL.Requery.can_mismatch
+#print axioms CSL.replace_before_blind
+#print axioms CSL.Triple.independent_of_blind
+
+#print axioms CSL.Triple.branch
+#print axioms CSL.coverage_iff
+#print axioms CSL.triple_atom_iff
+#print axioms CSL.triple_upper_atom_iff
+#print axioms CSL.atom_curry
+#print axioms CSL.atom_has
+#print axioms CSL.upper_atom
+#print axioms CSL.lower_atom
+#print axioms CSL.lower_upper_atom
+#print axioms CSL.plus_iff
+#print axioms CSL.fusion_iff_tests
+#print axioms CSL.Triple.focusLower
+#print axioms CSL.resource_sumOf
+#print axioms CSL.resource_fusion
+#print axioms CSL.resource_upper_atom
+#print axioms CSL.resource_bounds
+#print axioms CSL.Receipt.resource_replies
+#print axioms CSL.Requery.shared_policy_false_positive
+#print axioms CSL.Counterexample.value_frame_fails
+#print axioms CSL.Counterexample.unrestricted_frame_fails
+#print axioms CSL.Counterexample.mixed_fault
+#print axioms CSL.Counterexample.upper_alone_fails
+#print axioms CSL.Prog.loop
+#print axioms CSL.turn_union
+#print axioms CSL.loop_eq
+#print axioms CSL.loop_least
+#print axioms CSL.loop_progress_iff
+#print axioms CSL.Queue.Planner.isolated
+#print axioms CSL.Queue.delay_fuel
+#print axioms CSL.Queue.no_uniform_fuel
+#print axioms CSL.Queue.no_start
+#print axioms CSL.Queue.no_schedule
+#print axioms CSL.Queue.collective_not_pointwise
+
+#print axioms CSL.Triple.selectRows
+#print axioms CSL.Gate.spin_ok
+#print axioms CSL.Gate.check_ok
+#print axioms CSL.Relay.client
+#print axioms CSL.Relay.client_iff
+#print axioms CSL.Relay.live_destinations
+#print axioms CSL.Relay.first_stack
+#print axioms CSL.Relay.replacement_stack
+#print axioms CSL.Relay.wrong_split
+#print axioms CSL.Relay.premature_read
+
+#print axioms CSL.Counterexample.different_splits
+#print axioms CSL.upper_atRow
+#print axioms CSL.lower_atRow
+#print axioms CSL.resource_plus
+#print axioms CSL.resource_empty_post
+#print axioms CSL.Triple.rows
+
+#print axioms CSL.Triple.independent_with
+#print axioms CSL.Triple.joint_iff_reach
+#print axioms CSL.Triple.independent_of_cover
+#print axioms CSL.Triple.atom_post_iff
+#print axioms CSL.atom_post_iff_tests
+#print axioms CSL.atom_post_bind
+#print axioms CSL.atom_post_choice
+#print axioms CSL.atom_post_sum
+#print axioms CSL.sep_sumOf
+#print axioms CSL.Triple.independent_sum
+#print axioms CSL.Triple.independent_fusion
+#print axioms CSL.fusion_by_key
+#print axioms CSL.Numbering.joint
+#print axioms CSL.Numbering.neither_tight
+#print axioms CSL.Numbering.isolated
+#print axioms CSL.Numbering.batch
+#print axioms CSL.Numbering.two_requests
+#print axioms CSL.Numbering.assign_specs
+#print axioms CSL.Numbering.no_fixed_aux
+#print axioms CSL.Numbering.fuse_numbers
+#print axioms CSL.Numbering.separate_fusions_fail
+#print axioms CSL.Numbering.copy_post
+#print axioms CSL.Numbering.copy_no_common
+#print axioms CSL.Numbering.copy_not_shared
+#print axioms CSL.Triple.alloc_avoids
+#print axioms CSL.Scratch.owned
+#print axioms CSL.Scratch.compare_owned
+
+#print axioms CSL.pt_address
+#print axioms CSL.pt_loc
+#print axioms CSL.access_loc
+#print axioms CSL.access_invalid
+#print axioms CSL.access_missing
+#print axioms CSL.Triple.read
+#print axioms CSL.Triple.write
+#print axioms CSL.Triple.free
+#print axioms CSL.Triple.alloc
+#print axioms CSL.Triple.readInput
+#print axioms CSL.Counterexample.invalid_access
+#print axioms CSL.Counterexample.missing_access
+#print axioms CSL.Counterexample.read_after_free
+#print axioms CSL.Counterexample.invalid_choice
