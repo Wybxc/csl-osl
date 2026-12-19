@@ -78,6 +78,9 @@ import CSL.CommandVacant
 import CSL.CommandOpaqueExit
 import CSL.CommandReview
 import CSL.CommandReviewClient
+import CSL.CommandReviewStamp
+import CSL.CommandReviewRequirement
+import CSL.CommandReviewCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

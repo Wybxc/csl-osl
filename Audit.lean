@@ -1431,3 +1431,22 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.process_spec
 #print axioms CSL.Cmd.Settlement.process_live
 #print axioms CSL.Cmd.Settlement.replace_with_intake
+
+#print axioms CSL.Cmd.Program.offer_mono
+#print axioms CSL.Cmd.Settlement.stamp_source
+#print axioms CSL.Cmd.Settlement.stamp_step
+#print axioms CSL.Cmd.Settlement.decision_cases
+#print axioms CSL.Cmd.Settlement.stamp_iff
+#print axioms CSL.Cmd.Settlement.decision_present
+#print axioms CSL.Cmd.Settlement.paired_via
+#print axioms CSL.Cmd.Settlement.paired_iff
+#print axioms CSL.Cmd.Settlement.review_paired_iff
+#print axioms CSL.Cmd.Settlement.veto_source
+#print axioms CSL.Cmd.Settlement.reviewed_source
+#print axioms CSL.Cmd.Settlement.review_positive
+#print axioms CSL.Cmd.Settlement.veto_yes
+#print axioms CSL.Cmd.Settlement.reviewed_spec
+#print axioms CSL.Cmd.Settlement.veto_paired
+#print axioms CSL.Cmd.Settlement.plain_unpaired
+#print axioms CSL.Cmd.Settlement.no_review_cut
+#print axioms CSL.Cmd.Settlement.paired_after_intake

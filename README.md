@@ -541,6 +541,28 @@ possible precisely when the interface containing p also declares d.
 Pairs cannot be projected. Extra vacant entries can stay
 [unavailable](CSL/CommandVacant.lean) under a legal policy.
 
+### Which requests must offer both decisions?
+
+[Stamping](CSL/CommandReviewStamp.lean) relinquishes the ledger on
+approval, clears the decision slot and stores the bit in a fresh receipt.
+Both branches allocate on the same one-cell heap. The client asks whether
+some address occurs with both bits in the result group.
+
+Suppose the reviewer meets the three-state contract and the slot and
+ledger are distinct. A [necessary and sufficient condition](CSL/CommandReviewRequirement.lean)
+is an ordinary triple. On the positive-score input alone, the same
+reviewer must still produce both decisions. To prove necessity, give the
+other inputs a policy that never offers the missing ledger and uses a
+different receipt address. A normal exit remains possible when a policy
+offers additional choices. The reviewer may itself allocate.
+
+[An optional veto](CSL/CommandReviewCases.lean) meets this condition.
+Plain review fails it. Both give exactly the same visible decision group.
+Consequently no assertion over just that intermediate heap group suffices
+for a two-triple proof of the veto client's guarantee. Including intake
+makes both providers sufficient. The result concerns this cut and this
+particular client observation.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
