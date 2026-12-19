@@ -241,6 +241,34 @@ by a caller that frees its own handle. Two implementations meet it. A
 third has exactly the same ordinary output contracts as the first at
 the specified input but makes this caller free the same cell twice.
 
+### What has to cross a cut?
+
+[Closed let](CSL/Result.lean) factors through a single public unary
+body for every producer. An explicit pair can keep the argument through
+one call. Dropping it with `Snd` preserves exactly the available public
+cuts. [Projection](CSL/Projection.lean) explains when an extra result
+coordinate can be eliminated and how to recover the contributors of a
+visible sum inside the actual indexed output. An old key survives in the
+graph of normal exits precisely when some source with that key returns.
+
+The answer depends on what the next client can do.
+
+* For [ordinary cuts](CSL/PublicCut.lean), two commands can always
+  replace each other on either side precisely when they have the same
+  weakest public preconditions. These quantify over every policy
+  placement of a visible group. Composing them can lose information.
+* For [continued execution](CSL/Future.lean), test the actual collection
+  with each allowed suffix. Keep its visible normal results, including
+  the empty set, and collapse all faulty outcomes. With identity and
+  composition this is the coarsest equivalence supporting the tests,
+  execution and unions. [Examples](CSL/FutureCases.lean) place public
+  unary programs strictly between observing a group and retaining
+  every policy assignment on legal intermediate states.
+* For [exact indexed execution](CSL/Extension.lean), component dependence,
+  preservation of arbitrary unions and propagation of an isolated fault
+  characterize the Kleisli extensions of semantic arrows. Program
+  construction remains a separate requirement.
+
 ## How much does the input type matter?
 
 Changing the input type makes a difference. For the two linked
