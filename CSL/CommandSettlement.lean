@@ -101,6 +101,17 @@ theorem close (F : HProp Loc) :
   exact load_cell m
 
 
+theorem state_unique (b : Bool) :
+    Upper (Atom (hsep (request p a n) (decision q r k b))) ⊢ᶜ
+      Atom (hsep (request p a n) (decision q r k b)) := by
+  apply upper_unique
+  simp only [request,decision,hsep_assoc]
+  apply cell_unique
+  apply cell_unique
+  cases b
+  · simpa only [Bool.false_eq_true,↓reduceIte,hsep_emp] using pt_unique q (.bool false)
+  · exact cell_unique _ _ (pt_unique _ _)
+
 /-- The continuation posts the payment only on approval.
 After release each branch has one possible heap, so neither outcome
 can be lost when other caller-owned resources are attached. -/
@@ -115,14 +126,7 @@ theorem settle_spec (service : Triple (Atom (request p a n)) c (Upper (Atom (tic
   have finish (b : Bool) (j : Int) :
       Triple (Resource (decision q r j b) (Upper (Atom (ticket p a n))))
         [cmd| free(*p) ;; *p := #()] (Atom (hsep (request p a n) (decision q r j b))) := by
-    apply (close p a n _).weaken
-    apply upper_unique
-    simp only [request,decision,hsep_assoc]
-    apply cell_unique
-    apply cell_unique
-    cases b
-    · simpa only [Bool.false_eq_true,↓reduceIte,hsep_emp] using pt_unique q (.bool false)
-    · exact cell_unique _ _ (pt_unique _ _)
+    exact (close p a n _).weaken (state_unique p a q r n j b)
   exact tagged.bind ((finish true (k+n)).plus (finish false k))
 
 /-- The constructors use the caller's chosen wiring before execution.

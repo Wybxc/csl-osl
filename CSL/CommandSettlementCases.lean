@@ -126,6 +126,43 @@ theorem direct_no_common (distinct : [p,a,q,r].Nodup) (D : HCtx Loc) :
   · contradiction
 
 
+/-- A single policy can supply any two requested free addresses to
+the two implementations on this input, in either order. -/
+theorem prescribe_handles {h : Heap Loc} (b : Loc)
+    (slotOld : h.get p = some .unit) (amount : h.get a = some (.int n))
+    (vacant : h.get r = none) (free : h.get b = none) :
+    let x := Value.loc p
+    let y := Value.loc a
+    ∃ α : Allocator Loc,
+      (∀ z, [cmd| *x := alloc(*y)] h α z ↔
+        z = some ((h.put r (some (.int n))).put p (some (.loc r)))) ∧
+      (∀ z, [cmd| *x := *y ;; *x := alloc(*x)] h α z ↔
+        z = some (((h.put p (some (.int n))).put b (some (.int n))).put p (some (.loc b)))) := by
+  intro x y
+  have bp : b ≠ p := by rintro rfl; simp [slotOld] at free
+  let pick := fun g : Heap Loc => if g.get p = some .unit then r else b
+  let u := h.put p (some (.int n))
+  have o : ∀ l, (prefer pick).offers h l ↔ l = r := by
+    have v : pick h = r := by simp [pick,slotOld]
+    intro l
+    rw [prefer_free (by rwa [v]),v]
+  have s : ∀ l, (prefer pick).offers u l ↔ l = b := by
+    have v : pick u = b := by simp [pick,u]
+    intro l
+    rw [prefer_free (by rwa [v,Heap.get_other _ _ bp]),v]
+  have read : load (val y) h = some (.int n) := amount
+  have get : load (val x) u = some (.int n) := Heap.get_put ..
+  refine ⟨prefer pick,?_,?_⟩
+  · intro z
+    simp [alloc,read,x,slot_val p slotOld,o]
+  · have write (z) : store (val x) (load (val y)) h (prefer pick) z ↔ z = some u := by
+      simp [store,x,read,slot_val p slotOld,u]
+    intro z
+    rw [seq,extend_apply,Outcome.bind_mem]
+    simp only [write,reduceCtorEq]
+    have occupied : slot (val x) u = some p := slot_val p (Heap.get_put ..)
+    simp [alloc,get,occupied,s,u]
+
 /-- On a declined input the immediate library can receive the ledger
 address while the staged one receives a different address from the very
 same policy. Neither implementation observes an address representation. -/
@@ -143,29 +180,8 @@ theorem different_handles {h : Heap Loc}
   obtain ⟨b,free⟩ := (h.put r (some .unit)).fresh
   have br : b ≠ r := by rintro rfl; simp at free
   rw [Heap.get_other _ _ br] at free
-  have bp : b ≠ p := by rintro rfl; simp [slotOld] at free
-  let pick := fun g : Heap Loc => if g.get p = some .unit then r else b
-  let u := h.put p (some (.int n))
-  have o : ∀ l, (prefer pick).offers h l ↔ l = r := by
-    have v : pick h = r := by simp [pick,slotOld]
-    intro l
-    rw [prefer_free (by rwa [v]),v]
-  have s : ∀ l, (prefer pick).offers u l ↔ l = b := by
-    have v : pick u = b := by simp [pick,u]
-    intro l
-    rw [prefer_free (by rwa [v,Heap.get_other _ _ bp]),v]
-  have read : load (val y) h = some (.int n) := amount
-  have get : load (val x) u = some (.int n) := Heap.get_put ..
-  refine ⟨prefer pick,b,br,?_,?_⟩
-  · intro z
-    simp [alloc,read,x,slot_val p slotOld,o]
-  · have write (z) : store (val x) (load (val y)) h (prefer pick) z ↔ z = some u := by
-      simp [store,x,read,slot_val p slotOld,u]
-    intro z
-    rw [seq,extend_apply,Outcome.bind_mem]
-    simp only [write,reduceCtorEq]
-    have occupied : slot (val x) u = some p := slot_val p (Heap.get_put ..)
-    simp [alloc,get,occupied,s,u]
+  obtain ⟨α,m⟩ := prescribe_handles p a r n b slotOld amount vacant free
+  exact ⟨α,b,br,m⟩
 
 end
 end CSL.Cmd.Settlement

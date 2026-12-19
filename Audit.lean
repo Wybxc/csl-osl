@@ -1146,3 +1146,22 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.batch_live
 #print axioms CSL.Cmd.Settlement.direct_no_common
 #print axioms CSL.Cmd.Settlement.different_handles
+
+#print axioms CSL.Cmd.alloc_free_eval
+#print axioms CSL.Cmd.Settlement.prescribe_handles
+#print axioms CSL.Cmd.Settlement.state_unique
+#print axioms CSL.Cmd.agree_local
+#print axioms CSL.Cmd.replace_local
+#print axioms CSL.Cmd.independent_local
+#print axioms CSL.Cmd.Settlement.settle_program
+#print axioms CSL.Cmd.Settlement.per_request
+#print axioms CSL.Cmd.Settlement.in_place
+#print axioms CSL.Cmd.Settlement.in_place_source
+#print axioms CSL.Cmd.Settlement.replace_in_place
+#print axioms CSL.Cmd.Settlement.frame_mixed
+#print axioms CSL.Cmd.Settlement.mixed_batch
+#print axioms CSL.Cmd.Settlement.same_single_call
+#print axioms CSL.Cmd.Settlement.retry_source
+#print axioms CSL.Cmd.Settlement.direct_retry
+#print axioms CSL.Cmd.Settlement.staged_false
+#print axioms CSL.Cmd.Settlement.staged_retry_fails

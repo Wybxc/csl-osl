@@ -22,6 +22,9 @@ import CSL.CommandFiber
 import CSL.CommandFootprint
 import CSL.CommandSettlement
 import CSL.CommandSettlementCases
+import CSL.CommandReplacement
+import CSL.CommandSettlementReplace
+import CSL.CommandSettlementObservation
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

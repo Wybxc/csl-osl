@@ -76,19 +76,22 @@ theorem free_temp {p b : Loc} {h : Heap Loc} {w : Value Loc} (ne : b ≠ p)
   change free _ g a z ↔ _
   simp [free,slot,loadB,ok,e]
 
-theorem probe_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = some w)
-    (a : Allocator Loc) (z) :
-    probe (.loc p) h a z ↔ ∃ b, a.offers h b ∧ z = some (h.put p (some (.loc b))) := by
+/-- Once the allocated cell is released, any successfully evaluated
+initializer gives the very same dangling addresses under each policy. -/
+theorem alloc_free_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = some w)
+    {e : Expr Loc} {v : Value Loc} (read : e h = some v) (a : Allocator Loc) (z) :
+    (alloc (val (.loc p)) e ;; free (load (val (.loc p)))) h a z ↔
+      ∃ b, a.offers h b ∧ z = some (h.put p (some (.loc b))) := by
   have pop (b) (m : a.offers h b) :
-      let g := (h.put b (some .unit)).put p (some (.loc b))
+      let g := (h.put b (some v)).put p (some (.loc b))
       free (load (val (.loc p))) g a z ↔ z = some (h.put p (some (.loc b))) := by
     intro g
     have ne : b ≠ p := by
       rintro rfl
       exact (by simpa [old] using a.clear m)
     exact free_temp ne (a.clear m) a z
-  rw [probe,seq,extend_apply,Outcome.bind_mem]
-  simp only [alloc,val,slot_val p old]
+  rw [seq,extend_apply,Outcome.bind_mem]
+  simp only [alloc,read,slot_val p old]
   constructor
   · rintro (⟨_,_,_,bad⟩|⟨_,⟨b,u,t⟩,v⟩)
     · contradiction
@@ -96,6 +99,11 @@ theorem probe_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = som
       exact ⟨b,u,(pop b u).mp v⟩
   · rintro ⟨b,u,t⟩
     exact .inr ⟨_,⟨b,u,rfl⟩,(pop b u).mpr t⟩
+
+theorem probe_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = some w)
+    (a : Allocator Loc) (z) :
+    probe (.loc p) h a z ↔ ∃ b, a.offers h b ∧ z = some (h.put p (some (.loc b))) :=
+  alloc_free_eval old (e := val .unit) rfl a z
 
 /-- For an upper bound, impossible remainders need not be described. -/
 theorem dispose_upper (p w : Value Loc) (F : HProp Loc) :

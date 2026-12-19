@@ -215,6 +215,27 @@ original backgrounds is impossible at the service boundary. After
 cleanup the linked client has an exact result for each decision and
 admits a full product with any independent caller frame.
 
+### Where can a library be replaced?
+
+[Preparation alone](CSL/CommandSettlementObservation.lean) has the
+same ordinary triples for the two implementations, for **every** input
+and output assertion. Staging changes the contents of an occupied cell
+but leaves the set of free addresses intact. Each single invocation
+can be matched using a suitable policy. A retry must keep its actual
+policy. A caller can release the record, check its pointer against a
+declared port, and request that address again after restoring the slot.
+The direct version always has a successful path. One policy leaves
+the staged version with only a negative answer.
+
+[After settlement](CSL/CommandSettlementReplace.lean), either service
+can be used before **any** suffix. For each amount, balance and approval
+decision, the complete call agrees with an in-place update. This covers
+batches with correlated requests and different private record groups.
+The [local contract rules](CSL/CommandReplacement.lean) apply on
+an owned footprint in each heap. A common exact local answer supports
+replacement. An antichain of local answers suffices for product framing
+of a single implementation.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
