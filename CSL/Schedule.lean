@@ -74,14 +74,15 @@ theorem run_one {job : Var → Expr Loc} (p : Value Loc) (i : Nat)
     constVal (.loc q)) _
   rw [Raw.load_val,seq_assoc]
 
-/-- The work routine can allocate, release and vary its reply. The
-caller requires only empty final heaps and ordinary group validity. -/
-theorem contract {job : Var → Expr Loc}
-    (p : Value Loc) (n : Nat)
-    (service : ∀ i : Nat, i < n → [csl| y : (v. v = .int i ∧ emp) ⊢ {job y} : Upper (_. emp)]) :
-    [csl| x : (v. v = p ∧ p ↦ .int n) ⊢ {run job x} : UnitAtom (pt p (.int (-1)))] := by
+/-- A countdown hands each successful claim to a body which restores
+the pointer and the remaining work. The test includes the last write. -/
+theorem countdown {body : Var → Expr Loc} (p : Value Loc) (n : Nat)
+    (work : ∀ i : Nat, i < n →
+      [csl| x : (v. v = p ∧ p ↦ .int i) ⊢ {body x} ;; x : (v. v = p ∧ p ↦ .int i)]) :
+    [csl| x : (v. v = p ∧ p ↦ .int n) ⊢ while: {claim x} do {body x} :
+      UnitAtom (pt p (.int (-1)))] := by
   apply Triple.whileAt n (I := fun j => pt p (.int j)) (J := fun j => pt p (.int j))
-    (test := claim) (body := fun x => invoke job [heap| !x])
+    (test := claim) (body := body)
   · exact claim_at p 0
   · intro i _
     have k := claim_at p (i+1)
@@ -89,8 +90,16 @@ theorem contract {job : Var → Expr Loc}
     have sub : (i:Int)+1-1 = i := by omega
     rw [pos,sub] at k
     exact k
-  · exact fun i lt => run_one p i (service i lt)
+  · exact work
 
+/-- The work routine can allocate, release and vary its reply. The
+caller requires only empty final heaps and ordinary group validity. -/
+theorem contract {job : Var → Expr Loc}
+    (p : Value Loc) (n : Nat)
+    (service : ∀ i : Nat, i < n → [csl| y : (v. v = .int i ∧ emp) ⊢ {job y} : Upper (_. emp)]) :
+    [csl| x : (v. v = p ∧ p ↦ .int n) ⊢ {run job x} : UnitAtom (pt p (.int (-1)))] :=
+  countdown (body := fun x => invoke job [heap| !x])
+    p n (fun i lt => run_one p i (service i lt))
 
 /-- Two alternatives at the same pointer. The positive branch reads
 the decremented counter. The zero branch returns a stop code. -/

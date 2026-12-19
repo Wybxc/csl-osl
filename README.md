@@ -152,6 +152,13 @@ background, while the complete receipt set can vary. The scheduler
 discards each receipt. Its complete outputs form a product with any
 background, even for batches with different pointers and sizes.
 
+[Private framing](CSL/PrivateFrame.lean) also rules out a private
+address inside a result or a local heap value if no input data contain
+it. The restriction to public unary programs matters. The
+[checked scheduler](CSL/CheckedSchedule.lean) tests each receipt against
+the live counter pointer and faults on equality. Its proof uses the
+same integer job contract, with no private pointer in that contract.
+
 Fix a generated program and a valid triple. [Full product framing for
 every background](CSL/FrameTests.lean) holds exactly when each admitted
 input group with a shared free location determines a single complete

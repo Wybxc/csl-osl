@@ -926,3 +926,10 @@ run_cmd do
 #print axioms CSL.Schedule.issue_dependent
 #print axioms CSL.Schedule.direct
 #print axioms CSL.Schedule.isolated
+
+#print axioms CSL.Value.avoids
+#print axioms CSL.Triple.frame_private
+#print axioms CSL.Triple.private_int
+#print axioms CSL.Schedule.countdown
+#print axioms CSL.Schedule.checked_one
+#print axioms CSL.Schedule.checked_contract

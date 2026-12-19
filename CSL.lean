@@ -5,6 +5,8 @@ import CSL.JudgmentCases
 import CSL.Schedule
 import CSL.FrameRules
 import CSL.ScheduleFrames
+import CSL.PrivateFrame
+import CSL.CheckedSchedule
 import CSL.Renaming
 import CSL.Opacity
 import CSL.Drain
