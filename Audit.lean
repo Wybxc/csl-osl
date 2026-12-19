@@ -607,3 +607,18 @@ run_cmd do
 #print axioms CSL.Handle.parameter_basis
 #print axioms CSL.Handle.strict_saturation
 #print axioms CSL.Handle.public_strict_saturation
+
+#print axioms CSL.enumerate_closure
+#print axioms CSL.HeapLang.unary_basis
+#print axioms CSL.HeapLang.survey_fault
+#print axioms CSL.HeapLang.survey_row
+#print axioms CSL.HeapLang.survey_valid
+#print axioms CSL.HeapLang.survey_decode
+#print axioms CSL.HeapLang.survey_replay
+#print axioms CSL.HeapLang.one_survey
+#print axioms CSL.HeapLang.joint_replay_iff
+#print axioms CSL.HeapLang.single_test
+#print axioms CSL.HeapLang.single_client
+#print axioms CSL.HeapLang.single_cut
+#print axioms CSL.HeapLang.let_invoke_pair
+#print axioms CSL.HeapLang.single_let

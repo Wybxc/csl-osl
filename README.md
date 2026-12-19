@@ -302,6 +302,34 @@ and test reuse just in that class. The same module gives a legal state
 admitted by all the common contracts whose individual future observations
 match no single execution of the library.
 
+### Can one client check every replacement?
+
+Fix a reference implementation and an entrance on which it is safe and
+collectively live. [One ordinary client and postcondition](CSL/JointTests.lean)
+characterize preservation of **all** valid postconditions after **any**
+public unary client. The same client works for every proposed replacement,
+even when changing the entrance. Checking that its reference contract
+has a public cut is equivalent to availability of cuts for all these
+contracts. A separate theorem covers lexical let bodies that use both
+the original value and the reply. It does not assume a public cut.
+
+* A [countable family](CSL/Experiments.lean) generates every public
+  unary denotation by unions, including faults. Finite loop unfoldings
+  and samples at integer argument pairs suffice. Locations are never
+  enumerated.
+* [Choose](CSL/Survey.lean) between returning unit and running a numbered
+  experiment safe on every reference execution. Return its number paired
+  with its result, retaining the final heap. The unit branch makes the
+  test collectively live even when some experiments are silent.
+* Require the whole visible result to be one that the reference can
+  produce. One reference execution then agrees on **all** universally
+  safe clients at once. The handle example above still separates this
+  from agreement on clients that can fault on some reference input.
+
+The selection of safe experiments and the postcondition are relative
+to the reference. This uses the language's arbitrary choice and general
+group predicates. It gives no finite or computable testing procedure.
+
 ## How much does the input type matter?
 
 Changing the input type makes a difference. For the two linked
