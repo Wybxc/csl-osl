@@ -178,6 +178,19 @@ private theorem empty_tensor {T : Group (Heap Loc)} (e : ∀ f, T.has f → f = 
     simpa [attach,e g m]
   · exact fun m => ⟨y,f,m,h,by simp [attach,e f h]⟩
 
+/-- The singleton empty background is neutral for the full product. -/
+theorem sep_empty (P : Ctx Loc) : Sep P (· = Group.one Heap.emp) = P := by
+  have unit (s : Cap Loc) : tensor s (Group.one Heap.emp) = s :=
+    empty_tensor (fun _ h => h) _
+  funext r
+  apply propext
+  constructor
+  · rintro ⟨s,T,_,e,p,rfl⟩
+    rw [e,unit]
+    exact p
+  · intro p
+    exact ⟨r,_,by rintro x _ _ rfl; exact Heap.disj_emp _,(unit _).symm,p,rfl⟩
+
 /-- Full framing for an existing functional triple is equivalent to a
 complete Atom contract per visible input with any shared vacancy. On an
 input with no such location, every compatible frame is the empty heap. -/

@@ -3,6 +3,8 @@ import CSL.Judgment
 import CSL.Control
 import CSL.JudgmentCases
 import CSL.Schedule
+import CSL.FrameRules
+import CSL.ScheduleFrames
 import CSL.Renaming
 import CSL.Opacity
 import CSL.Drain

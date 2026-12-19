@@ -914,3 +914,15 @@ run_cmd do
 #print axioms CSL.Schedule.contract
 #print axioms CSL.Schedule.decision
 #print axioms CSL.Schedule.empty
+
+#print axioms CSL.sep_empty
+#print axioms CSL.common_atom_iff
+#print axioms CSL.Triple.independent_iff_fixed
+#print axioms CSL.Schedule.batches
+#print axioms CSL.Schedule.independent
+#print axioms CSL.Schedule.issue_eval
+#print axioms CSL.Schedule.service
+#print axioms CSL.Schedule.common
+#print axioms CSL.Schedule.issue_dependent
+#print axioms CSL.Schedule.direct
+#print axioms CSL.Schedule.isolated

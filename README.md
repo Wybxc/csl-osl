@@ -138,6 +138,20 @@ with its least fixed point proof.
 
 ## When is product framing possible?
 
+[Two rules](CSL/FrameRules.lean) use ordinary triples. To guarantee
+the same specified rows across all backgrounds, prove a lower bound
+on the atom describing those rows. For a full product at an upper
+input, if fixing the argument and parameters fixes the local heap,
+give a tight auxiliary postcondition for each such case. The public
+postcondition can stay loose. Both criteria are equivalences for
+their stated classes.
+
+[A job](CSL/ScheduleFrames.lean) can return its request number or the
+identity of a released cell. The number is available in every
+background, while the complete receipt set can vary. The scheduler
+discards each receipt. Its complete outputs form a product with any
+background, even for batches with different pointers and sizes.
+
 Fix a generated program and a valid triple. [Full product framing for
 every background](CSL/FrameTests.lean) holds exactly when each admitted
 input group with a shared free location determines a single complete
