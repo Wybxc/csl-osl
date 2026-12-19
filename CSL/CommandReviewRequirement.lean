@@ -19,36 +19,19 @@ theorem Program.offer_mono (made : Program c) (sub : d ≤ a)
 
 namespace Settlement
 
-/-- Reserve r throughout. On the common allocation heap offer one
-address different from the one used by the distinguished request. -/
-private theorem apart_offers (qr : q ≠ r) (b : Loc) :
-    ∃ d : Allocator Loc, (∀ f, ¬ d.offers f r) ∧ ¬ d.offers (Heap.cell q .unit) b := by
-  obtain ⟨e,distinct⟩ := InfiniteLoc.fresh [b,q,r]
-  simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at distinct
-  let f := Heap.cell r .unit
-  let α := prefer (fun _ : Heap Loc => e)
-  refine ⟨α.down f,?_,?_⟩
-  · intro u offer
-    have vacant := (α.down f).clear offer
-    have dis : u.disj f := ((Heap.emp_disj u).put vacant _).symm
-    rw [Allocator.down_offers _ dis] at offer
-    have free := ((Heap.join_none ..).mp (α.clear offer)).2
-    simp [f] at free
-  · have free : ((Heap.cell q .unit).join f).get e = none :=
-      (Heap.join_none ..).mpr ⟨Heap.get_other _ _ distinct.2.1,Heap.get_other _ _ distinct.2.2⟩
-    rw [Allocator.down_offers α (show (Heap.cell q .unit).disj f from cell_disjoint qr _ _)]
-    exact fun o => distinct.1 ((prefer_free free b).mp o).symm
-
-private theorem owner_outputs (qr : q ≠ r) (made : Program c)
-    (all : Triple P c (Plus (Atom (decision (.loc q) (.loc r) k true))
-      (Atom (decision (.loc q) (.loc r) k false))))
-    (pair : Triple P (c ;; stamp (.loc q) (.loc r)) (paired (.loc q)))
-    (inp : P s) (here : s.has h) (alone : ∀ y, s.has y → y ≠ h → y.get r = none)
+/-- To serve a common address, an outcome requiring an unavailable
+ledger forces the determining request to supply the other outcome as
+well. The allocation heap can include caller-owned cells. -/
+theorem owner_outputs (made : Program c) (base : Heap Loc) (D : Bool → HProp Loc)
+    (needs : ∀ y, D true y → y.get r ≠ none)
+    (pair : ∀ X, Sees X s → ∃ p, ∀ v, ∃ δ y, extend c X δ (some y) ∧
+      D v y ∧ δ.offers base p)
+    (here : s.has h) (alone : ∀ y, s.has y → y ≠ h → y.get r = none)
     (a : Allocator Loc) (v : Bool) :
-    ∃ g, c h a (some g) ∧ decision (.loc q) (.loc r) k v g := by
+    ∃ g, c h a (some g) ∧ D v g := by
   obtain ⟨d,single,sub⟩ := a.select
-  obtain ⟨b,pick⟩ := d.ready (Heap.cell q .unit)
-  obtain ⟨e,never,diff⟩ := apart_offers qr b
+  obtain ⟨b,pick⟩ := d.ready base
+  obtain ⟨e,avoid⟩ := avoid_ports (fun i : Fin 2 => if i = 0 then r else b)
   let X : Collect Loc (Heap Loc) := fun δ z =>
     (δ = d ∧ z = some h) ∨ (δ = e ∧ ∃ y, s.has y ∧ y ≠ h ∧ z = some y)
   have obs : Sees X s := by
@@ -63,27 +46,20 @@ private theorem owner_outputs (qr : q ≠ r) (made : Program c)
       by_cases same : y = h
       · exact ⟨d,.inl ⟨rfl,congrArg some same⟩⟩
       · exact ⟨e,.inr ⟨rfl,y,m,same,rfl⟩⟩
-  obtain ⟨t,out,m⟩ := all.run obs inp
-  have heard := pair X ⟨s,obs,inp⟩
-  rw [extend_seq,stamp_iff out m] at heard
-  obtain ⟨p,both⟩ := heard
+  obtain ⟨p,both⟩ := pair X obs
   have eq : p = b := by
     obtain ⟨δ,y,i,yes,offer⟩ := both true
     obtain ⟨x,⟨rfl,_⟩|⟨rfl,z,u,away,eq⟩,run⟩ := step.mp i
     · exact single offer pick
     cases Option.some.inj eq
-    have absent := made.unoffered never (alone _ u away) run
-    have owns : y.get r = some (.int k) := by
-      simp only [decision,↓reduceIte] at yes
-      rw [hsep_comm] at yes
-      exact load_cell yes
-    cases absent.symm.trans owns
+    have absent := made.unoffered (avoid 0) (alone _ u away) run
+    exact (needs y yes absent).elim
   subst p
   obtain ⟨δ,y,i,what,offer⟩ := both v
   obtain ⟨x,⟨rfl,equ⟩|⟨rfl,_⟩,run⟩ := step.mp i
   · cases Option.some.inj equ
     exact ⟨y,made.offer_mono sub run,what⟩
-  · exact (diff offer).elim
+  · exact (avoid 1 _ offer).elim
 
 theorem decision_one {v : Bool}
     (m : decision (.loc q) (.loc r) k v h) (u : decision (.loc q) (.loc r) k v g) :
@@ -97,7 +73,7 @@ theorem decision_one {v : Bool}
 For necessity each F heap needs just one legal group in which the
 other members lack the ledger. No global fixed support or policy
 independence assumption is required. -/
-theorem paired_iff (qr : q ≠ r) (made : Program c)
+theorem paired_iff (made : Program c)
     (all : Triple P c (Plus (Atom (decision (.loc q) (.loc r) k true))
       (Atom (decision (.loc q) (.loc r) k false))))
     (hit : P ⊢ᶜ Lower (Upper (Atom F)))
@@ -110,6 +86,16 @@ theorem paired_iff (qr : q ≠ r) (made : Program c)
   obtain ⟨h,m⟩ := u.live
   obtain ⟨s,p,t,only⟩ := alone h (upper_atom.mp pre m)
   obtain ⟨a,x⟩ := origin obs m
+  have necessary (y) (yes : decision (.loc q) (.loc r) k true y) : y.get r ≠ none := by
+    simp only [decision,↓reduceIte] at yes
+    rw [hsep_comm] at yes
+    have read : y.get r = some (.int k) := load_cell yes
+    simp [read]
+  have owner := owner_outputs made (Heap.cell q .unit) (decision (.loc q) (.loc r) k)
+    necessary (s := s) (fun Y view => by
+      obtain ⟨_,out,m⟩ := all.run view p
+      have joint := pair Y ⟨s,view,p⟩
+      rwa [extend_seq,stamp_iff out m] at joint) t only
   obtain ⟨v,_,post⟩ := all.run (spread_sees s) p
   refine ⟨v,sees_extend obs ?_ ?_,post⟩
   · intro δ y i
@@ -120,7 +106,7 @@ theorem paired_iff (qr : q ≠ r) (made : Program c)
     rw [decision_cases post]
     constructor
     · rintro ⟨b,d⟩
-      obtain ⟨w,go,e⟩ := owner_outputs qr made all pair p t only a b
+      obtain ⟨w,go,e⟩ := owner a b
       rw [decision_one d e]
       exact ⟨a,h,x,go⟩
     · rintro ⟨δ,y,i,run⟩
@@ -159,7 +145,7 @@ theorem review_paired_iff (qr : q ≠ r) (made : Program c)
       · change y = i at e; subst y; exact Heap.get_other _ _ qr.symm
       · exact (ne e).elim
       · change y = l at e; subst y; exact Heap.get_other _ _ qr.symm
-  rw [paired_iff qr made all focus alone]
+  rw [paired_iff made all focus alone]
   exact ⟨fun t => t.strengthen (fun s m => ⟨s,Group.incl_refl _,m⟩),
     fun t => t.strengthen (upper_unique (cell_unique _ _ (pt_unique _ _)))⟩
 

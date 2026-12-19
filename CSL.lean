@@ -89,6 +89,11 @@ import CSL.CommandReviewTest
 import CSL.CommandReviewLocal
 import CSL.CommandReviewCommon
 import CSL.CommandReviewProducts
+import CSL.CommandReviewName
+import CSL.CommandReviewVariants
+import CSL.CommandReviewReserved
+import CSL.CommandReviewVacant
+import CSL.CommandReviewSlot
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

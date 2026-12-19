@@ -72,16 +72,19 @@ theorem review_group (qr : q ≠ r) (qt : q ≠ t) (rt : r ≠ t) (k : Int) :
   exact ⟨s,m⟩
 
 
-theorem veto_decline (x y : Value Loc) :
-    Triple (Atom (pt x (.int 0))) (review x ;; veto x y) (Atom (pt x (.bool false))) := by
+theorem review_decline (x : Value Loc) :
+    Triple (Atom (pt x (.int 0))) (review x) (Atom (pt x (.bool false))) := by
   have done := assign emp x (.int 0) (.bool false) (e := [operand| (0 < *x)])
     (fun h m => by simp [less,val,load_cell m])
   rw [hsep_emp,hsep_emp] at done
-  apply Triple.bind
-  · unfold review
-    refine Triple.bind (loop_done ?_ Cmd.skip) done
-    intro s m
-    exact upper_atom.mpr (fun h i => by simp [equal,load_one ((m h).mp i),val])
+  unfold review
+  refine Triple.bind (loop_done ?_ Cmd.skip) done
+  intro s m
+  exact upper_atom.mpr (fun h i => by simp [equal,load_one ((m h).mp i),val])
+
+theorem veto_decline (x y : Value Loc) :
+    Triple (Atom (pt x (.int 0))) (review x ;; veto x y) (Atom (pt x (.bool false))) := by
+  apply (review_decline x).bind
   apply branch_no _ (skip_spec _)
   intro s m
   exact upper_atom.mpr (fun h i => load_one ((m h).mp i))

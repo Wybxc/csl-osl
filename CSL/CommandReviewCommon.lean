@@ -7,6 +7,17 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {q r t : Loc} {k : Int}
   {n : Nat} {lib : (Fin n → Loc) → Cmd Loc} {c : Cmd Loc}
 
+theorem reserved_positive {s : Group (Heap Loc)} (p : Resource (pt (.loc t) .unit)
+    (reviews (.loc q) (.loc r) k) s) :
+    Lower (Upper (Atom (hsep (hsep (pt (.loc q) (.int 1)) (pt (.loc r) (.int k)))
+      (pt (.loc t) .unit)))) s := by
+  obtain ⟨_,m,_,give⟩ := p
+  obtain ⟨_,_,rfl,_,u⟩ := plus_iff.mp m
+  obtain ⟨l,_,rfl,w,_⟩ := plus_iff.mp u
+  obtain ⟨h,i⟩ := l.live
+  obtain ⟨f,d,b,j⟩ := give h (.inr (.inl i))
+  exact lower_upper_atom.mpr ⟨_,j,h,f,d,rfl,(w h).mp i,b⟩
+
 theorem positive_common (qt : q ≠ t) (made : Program c)
     (all : Triple (reviews (.loc q) (.loc r) k) c
       (Plus (Atom (decision (.loc q) (.loc r) k true))
@@ -23,13 +34,7 @@ theorem positive_common (qt : q ≠ t) (made : Program c)
   have check := frame (yes.strengthen (upper_unique (cell_unique _ _ (pt_unique _ _))))
     made (pt z .unit)
   rw [resource_upper_atom] at check
-  refine issued_via qt (frame all made _) ?_ check
-  rintro _ ⟨_,m,_,give⟩
-  obtain ⟨_,_,rfl,_,u⟩ := plus_iff.mp m
-  obtain ⟨l,_,rfl,p,_⟩ := plus_iff.mp u
-  obtain ⟨h,i⟩ := l.live
-  obtain ⟨f,d,w,j⟩ := give h (.inr (.inl i))
-  exact lower_upper_atom.mpr ⟨_,j,h,f,d,rfl,(p h).mp i,w⟩
+  exact issued_via qt (frame all made _) (fun _ p => reserved_positive p) check
 
 /-- Pull back policy offers as well as heap results. The common
 address need not be one of the fixed names in the input contract. -/

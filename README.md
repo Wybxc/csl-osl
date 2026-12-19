@@ -596,6 +596,23 @@ one but can leave other receipts unmatched. Including intake guarantees
 the whole product for any conforming reviewer. These are properties of
 the final output. The code changes t, so t is a frame only during review.
 
+### Can a library name the status cell?
+
+If t is a declared input port, run the tests with the status slot
+reserved. The [positive request test](CSL/CommandReviewSlot.lean)
+and the [optional decision test](CSL/CommandReviewTest.lean) remain
+necessary and sufficient with that reservation.
+
+[Two reviewers](CSL/CommandReviewVariants.lean) meet the ordinary joint
+contract. Each [compares a scratch address](CSL/CommandReviewName.lean)
+with the extra port, releases the temporary cell and restores the
+decision. Neither reads or writes through the extra port. In the
+[installed client](CSL/CommandReviewReserved.lean), the extra cell is
+occupied and cannot be offered. One reviewer agrees with the veto
+before any suffix. The other guarantees the whole receipt product.
+[Removing the cell](CSL/CommandReviewVacant.lean) lets a legal allocator
+offer that address. The respective standalone tests then fail.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

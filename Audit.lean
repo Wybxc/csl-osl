@@ -1479,3 +1479,25 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.veto_decline
 #print axioms CSL.Cmd.Settlement.veto_not_full
 #print axioms CSL.Cmd.Settlement.issue_client_source
+
+#print axioms CSL.Cmd.Settlement.owner_outputs
+#print axioms CSL.Cmd.Settlement.reserved_positive
+#print axioms CSL.Cmd.Settlement.review_decline
+#print axioms CSL.Cmd.Settlement.onMatch_source
+#print axioms CSL.Cmd.Settlement.onMatch_eval
+#print axioms CSL.Cmd.Settlement.onMatch_live
+#print axioms CSL.Cmd.Settlement.onMatch_vacant
+#print axioms CSL.Cmd.Settlement.bypass_source
+#print axioms CSL.Cmd.Settlement.delay_source
+#print axioms CSL.Cmd.Settlement.veto_answer
+#print axioms CSL.Cmd.Settlement.bypass_spec
+#print axioms CSL.Cmd.Settlement.delay_spec
+#print axioms CSL.Cmd.Settlement.bypass_reserved
+#print axioms CSL.Cmd.Settlement.bypass_replace
+#print axioms CSL.Cmd.Settlement.bypass_common
+#print axioms CSL.Cmd.Settlement.delay_full
+#print axioms CSL.Cmd.Settlement.bypass_no_local
+#print axioms CSL.Cmd.Settlement.delay_no_local
+#print axioms CSL.Cmd.Settlement.reserved_common_iff
+
+#print axioms CSL.Cmd.Settlement.local_issue
