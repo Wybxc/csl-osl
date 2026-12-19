@@ -233,6 +233,24 @@ across the group. It uses arbitrary semantic context assertions. No new
 program construct, persistent environment or computable assertion
 translation is assumed.
 
+### Two inputs suffice to compare libraries
+
+[The test theorem](CSL/ContractTests.lean) reduces inclusion of all
+one-call contracts to two-row input groups. One row can be fixed for
+the original library. Only the other varies. The tests ask whether
+seeing some output satisfying one predicate implies seeing an output
+satisfying another. The predicates are unrestricted, so this is not a
+finite decision procedure.
+
+Provided the original library has some safe input with progress under
+every policy, an equivalent condition applies at every universally safe
+row. Each replacement outcome must be the union of original outcomes
+under a **nonempty family** of policies for the same row. Silent
+outcomes require actual silent witnesses. [Sharpness examples](CSL/TestLimits.lean)
+use a silent branch and two samples of address reuse. They show why
+singleton inputs, separate upper and lower bounds, or insisting on a
+single matching policy give different answers.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |

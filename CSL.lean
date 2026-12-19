@@ -19,3 +19,4 @@ import CSL.BindCases
 import CSL.HidingCases
 import CSL.Scope
 import CSL.SnapshotCases
+import CSL.TestLimits

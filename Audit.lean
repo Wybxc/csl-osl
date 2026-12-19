@@ -389,3 +389,20 @@ run_cmd do
 #print axioms CSL.Peers.marked_handles
 #print axioms CSL.Requery.paired_same_theory
 #print axioms CSL.Requery.no_paired_cut
+
+#print axioms CSL.fusion_iff_implications
+#print axioms CSL.transfer_iff_fusion
+#print axioms CSL.reach_fusion
+#print axioms CSL.transfer_iff_implications
+#print axioms CSL.transfer_of_unions
+#print axioms CSL.HeapLang.theory_iff_unions
+#print axioms CSL.HeapLang.theory_iff_two_inputs
+#print axioms CSL.HeapLang.BindCases.singletons_miss
+#print axioms CSL.HeapLang.BindCases.alternatives_lose
+#print axioms CSL.Requery.twice_values
+#print axioms CSL.Requery.once_values
+#print axioms CSL.Requery.default_values
+#print axioms CSL.Requery.cache_preserves
+#print axioms CSL.Requery.cache_requires_union
+#print axioms CSL.Requery.default_bounds
+#print axioms CSL.Requery.default_misses
