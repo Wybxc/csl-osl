@@ -893,3 +893,24 @@ run_cmd do
 #print axioms CSL.HeapLang.Reservation.reservation_no_cut
 #print axioms CSL.HeapLang.Reservation.necessary_clients
 #print axioms CSL.HeapLang.Reservation.uniform_lower
+
+#print axioms CSL.atom_emp
+#print axioms CSL.Triple.retAt
+#print axioms CSL.HeapLang.Raw.let_as_pair
+#print axioms CSL.Triple.bindPair
+#print axioms CSL.HeapLang.fromInput_if
+#print axioms CSL.HeapLang.fromInput_while
+#print axioms CSL.Triple.ifAt
+#print axioms CSL.Triple.whileAt
+#print axioms CSL.HeapLang.choose_identity
+#print axioms CSL.HeapLang.consume_cell
+#print axioms CSL.HeapLang.temporary
+#print axioms CSL.HeapLang.read_at
+#print axioms CSL.HeapLang.replace_at
+#print axioms CSL.HeapLang.exchange
+#print axioms CSL.Schedule.claim_at
+#print axioms CSL.Schedule.return_input
+#print axioms CSL.Schedule.run_one
+#print axioms CSL.Schedule.contract
+#print axioms CSL.Schedule.decision
+#print axioms CSL.Schedule.empty

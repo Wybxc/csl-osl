@@ -1,4 +1,8 @@
 import CSL.HeapSyntax
+import CSL.Judgment
+import CSL.Control
+import CSL.JudgmentCases
+import CSL.Schedule
 import CSL.Renaming
 import CSL.Opacity
 import CSL.Drain

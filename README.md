@@ -65,6 +65,43 @@ frame for this contract.
   CSL-OSL allocation and reuse. There is no concurrency, probabilistic
   interpretation, object-level function space or general recursion interface.
 
+## Writing a contract
+
+An input name in `[csl| ...]` belongs to the program. An atom binds its own
+value. The input and output types can be arbitrary context assertions. For
+example, the exchange below reads a cell, replaces its contents, and returns
+the old value.
+
+```lean
+import CSL.JudgmentCases
+open CSL CSL.HeapLang
+
+example {Loc : Type} [InfiniteLoc Loc] (p w : Value Loc) (n : Int) :
+    [csl| q : (v. v = p ∧ p ↦ w) ⊢ let: y := !q in q <- #n ;; y :
+      (v. v = w ∧ p ↦ .int n)] :=
+  (read_at p w).bindPair (replace_at p w n)
+```
+
+* [Judgment notation](CSL/Judgment.lean) expands to `Triple` with `fromInput`,
+  or to `Triple` with a closed expression's `run` when there is no input name.
+  An atom such as `(p. p ↦ w)` specifies the full set of matching rows.
+  `Upper (p. p ↦ w)` bounds the actual rows. In an atom, an equality can
+  stand alone, a pure condition can precede a heap predicate with `∧`, and
+  `∃ p,` ranges within the current row. General heap predicates remain available.
+* An ordinary `bind` passes one entire intermediate assertion. A separately
+  scoped call uses `invoke`. When a lexical body needs both values, the
+  proof can pass `(q,!q)` and use a pair pattern `(q,y)` at that cut.
+  `bindPair` checks a program equality for the concrete change of scope.
+  An arbitrary host callback may require a separate proof. A pair pattern
+  on a non-pair faults. No input is implicitly retained in the postcondition.
+* [Worked examples](CSL/JudgmentCases.lean) include choice, nested allocation
+  and release, and a branch that clears a flag. [Control](CSL/Control.lean)
+  gives sufficient rules for effectful guards and bounded countdowns.
+  The [scheduler](CSL/Schedule.lean) calls a replaceable job at each remaining
+  index below the batch size. Each job must finish on the group, avoid faults
+  and return only empty heaps when called on an empty heap. The caller discards
+  the receipt and frames its counter. The last test decrements zero to −1.
+
 ## What the proofs cover
 
 [Computation](CSL/Computation.lean) uses a read-only allocator over a set

@@ -1,5 +1,6 @@
 import CSL.PolicyPairs
 import CSL.Steps
+import CSL.Judgment
 
 /-! Scope tests for contracts on open expressions. All statements use
 the existing Triple and public first-order terms. The intermediate
@@ -18,28 +19,6 @@ theorem fromInput_var : fromInput (Loc := Loc) var = ret id := rfl
 theorem fromInput_choices {I : Type} [Nonempty I] (e : I → Var → Expr Loc) :
     fromInput (fun x => choices fun i => e i x) = choice (fun i => fromInput (e i)) := rfl
 
-/-- Passing the original input alongside the result is an ordinary
-pair expression. The right operand runs once before the pure variable. -/
-theorem fromInput_pair (e : Var → Expr Loc) :
-    fromInput (fun x => pair (var x) (e x)) =
-      input (fun v => fromInput e ;; ret (Value.pair v)) := by
-  funext x
-  unfold fromInput pair input var
-  dsimp only
-  simp only [Raw.binary,Raw.let_val,Raw.let_run]
-  rfl
-
-/-- The only equation needed to replace a lexical use with a
-separately scoped call is its behavior on actual pairs. -/
-private theorem factor (v : Value Loc) (e : Raw.Expr Loc) (k : Value Loc → Raw.Expr Loc)
-    (g : Comp Loc) (acts : ∀ y h, g (.pair v y,h) = (k y).run (y,h)) :
-    (Raw.letIn e k).run = (e.run ;; ret (Value.pair v)) ;; g := by
-  rw [Raw.let_run,seq_assoc]
-  congr 1
-  funext ⟨y,h⟩
-  change (k y).run (y,h) = (pure (Value.pair v y,h) >>= g)
-  rw [pure_bind,acts]
-
 theorem compare_pair (e : Var → Expr Loc) :
     fromInput (fun x => [heap| let: y := {e x} in x = y]) =
       fromInput (fun x => [heap| (x,{e x})]) ;;
@@ -48,7 +27,7 @@ theorem compare_pair (e : Var → Expr Loc) :
   funext x
   unfold fromInput letIn input seq
   dsimp only [bindAt]
-  apply congrFun (factor _ _ _ _ ?_) x
+  apply congrFun (Raw.let_as_pair _ _ _ _ ?_) x
   intro y h
   change (Raw.equal (Raw.project true (Raw.val (.pair x.1 y)))
     (Raw.project false (Raw.val (.pair x.1 y)))).run (.pair x.1 y,h) =
@@ -143,7 +122,7 @@ theorem release_pair (e : Var → Expr Loc) :
   funext x
   unfold fromInput letIn input seq
   dsimp only [bindAt]
-  apply congrFun (factor _ _ _ _ ?_) x
+  apply congrFun (Raw.let_as_pair _ _ _ _ ?_) x
   intro y h
   change (Raw.letIn (Raw.release (Raw.project true (Raw.val (.pair x.1 y))))
     (fun _ => Raw.project false (Raw.val (.pair x.1 y)))).run (.pair x.1 y,h) =

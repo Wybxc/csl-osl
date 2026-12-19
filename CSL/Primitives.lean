@@ -51,8 +51,12 @@ theorem Triple.frame_row {f : Heap Loc} (t : Triple (AtRow x) c (AtRow y)) (hc :
     apply (atRow_iff ..).mpr
     rw [e,(atRow_iff ..).mp b,image]
 
-theorem unit_emp : UnitAtom (Loc := Loc) emp = AtRow (Value.unit,Heap.emp) := by
-  funext r; simp [UnitAtom,Atom,row,emp,AtRow,Prod.ext_iff]
+theorem atom_emp (w : Value Loc) :
+    Atom (fun v h => v = w ∧ emp h) = AtRow (w,Heap.emp) := by
+  funext r; simp [Atom,row,emp,AtRow,Prod.ext_iff]
+
+theorem unit_emp : UnitAtom (Loc := Loc) emp = AtRow (Value.unit,Heap.emp) :=
+  atom_emp .unit
 
 theorem atom_cell (p : Loc) (w v : Value Loc) :
     Atom (fun u h => u = v ∧ pt (Value.loc p) w h) = AtRow (v,Heap.cell p w) := by
@@ -212,9 +216,7 @@ theorem Triple.coin (u w : Value Loc) :
     Triple (UnitAtom emp) (CSL.either (constVal u) (constVal w))
       (Plus (Atom fun v h => v = u ∧ emp h) (Atom fun v h => v = w ∧ emp h)) := by
   rw [unit_emp]
-  have one (a : Value Loc) : Atom (fun v h => v = a ∧ emp h) = AtRow (a,Heap.emp) := by
-    funext r; simp [Atom,AtRow,row,emp,Prod.ext_iff]
-  rw [one,one]
+  rw [atom_emp,atom_emp]
   exact (Triple.const _ _).either (Triple.const _ _)
 
 end

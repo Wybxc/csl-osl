@@ -8,31 +8,35 @@ namespace CSL
 noncomputable section
 variable {Loc I : Type} [InfiniteLoc Loc] {P M Q : Ctx Loc} {f g : Comp Loc}
 
+/-- A pure return changes a known interface value and preserves all
+heaps of the atom. The mathematical function is used in the proof. -/
+theorem Triple.retAt (a : Value Loc) (F : HProp Loc) (e : Value Loc → Value Loc) :
+    Triple (Atom fun v h => v = a ∧ F h) (CSL.ret e)
+      (Atom fun v h => v = e a ∧ F h) := by
+  apply Triple.ret
+  intro r t y
+  constructor
+  · rintro ⟨x,u,rfl⟩
+    obtain ⟨v,h⟩ := (t x).mp u
+    exact ⟨congrArg e v,h⟩
+  · rintro ⟨v,u⟩
+    exact ⟨(a,y.2),(t _).mpr ⟨rfl,u⟩,Prod.ext v rfl⟩
+
 /-- Fixed argument at the call site, or the very same argument on
 all input rows. No allocator is forgotten in either direction. -/
 theorem Triple.fixed_arg (v : Value Loc) (F : HProp Loc) :
     Triple (UnitAtom F) (constVal v ;; g) Q ↔
       Triple (Atom fun w h => w = v ∧ F h) g Q := by
-  have set (a b : Value Loc) :
-      Triple (Atom fun w h => w = a ∧ F h) (constVal b)
-        (Atom fun w h => w = b ∧ F h) := by
-    apply Triple.ret
-    intro r t y
-    constructor
-    · rintro ⟨x,u,rfl⟩
-      exact ⟨rfl,((t x).mp u).2⟩
-    · rintro ⟨e,u⟩
-      exact ⟨(a,y.2),(t _).mpr ⟨rfl,u⟩,Prod.ext e rfl⟩
   constructor
   · intro t
-    apply ((set v .unit).bind t).congr
+    apply ((Triple.retAt v F (fun _ => .unit)).bind t).congr
     intro r h x hx
     have eq := ((h x).mp hx).1
     change (pure (.unit,x.2) >>= (constVal v ;; g)) = g x
     rw [pure_bind]
     change (pure (v,x.2) >>= g) = g x
     rw [pure_bind,← eq]
-  · exact fun t => (set .unit v).bind t
+  · exact fun t => (Triple.retAt .unit F (fun _ => v)).bind t
 
 variable [Nonempty I] {A D : I → Ctx Loc}
 
