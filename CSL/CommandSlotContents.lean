@@ -197,29 +197,9 @@ exactly, even when the old values depend on its members. -/
 theorem initialize_slot (P : HCtx Loc) (t : Loc) (u : Value Loc) :
     Triple (Resource (fun f => ∃ w, pt (.loc t) w f) P) (store (val (.loc t)) (val u))
       (Resource (pt (.loc t) u) P) := by
-  apply Triple.image (fun h => h.put t (some u))
-  · rintro _ ⟨_,_,cover,_⟩ h i a z
-    obtain ⟨g,f,d,rfl,_,w,m⟩ := cover h i
-    rw [pt_loc] at m
-    subst f
-    have read : (g.join (Heap.cell t w)).get t = some w := by
-      rw [Heap.join_comm d]
-      exact Heap.join_owned (Heap.get_cell ..)
-    simp [store,slot_val t read,val]
-  rintro r ⟨s,p,cover,give⟩
-  have put {g f} (d : Heap.disj g f) {w} (m : pt (.loc t) w f) :
-      g.disj (Heap.cell t u) ∧ (g.join f).put t (some u) = g.join (Heap.cell t u) := by
-    rw [pt_loc] at m
-    subst f
-    have free := (beside_cell ..).mp d
-    exact ⟨(beside_cell ..).mpr free,by rw [add_cell free,Heap.put_put,add_cell free]⟩
-  refine ⟨s,p,?_,?_⟩
-  · rintro _ ⟨h,i,rfl⟩
-    obtain ⟨g,f,d,rfl,j,w,m⟩ := cover h i
-    exact ⟨_,_,(put d m).1,(put d m).2,j,by simp⟩
-  · intro h i
-    obtain ⟨f,d,⟨w,m⟩,j⟩ := give h i
-    exact ⟨_,(put d m).1,by simp,_,j,(put d m).2.symm⟩
+  have made : Program (store (val (.loc t)) (val u)) := .store (.val _) (.val _)
+  apply frame_left _ made
+  exact upper_exists fun w => (frame_left_iff made).mp (reset_slot (.loc t) w u)
 
 theorem initialize_iff (t : Loc) (u : Value Loc) :
     Triple (Resource (fun f => ∃ w, pt (.loc t) w f) P)

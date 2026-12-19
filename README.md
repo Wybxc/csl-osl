@@ -678,6 +678,33 @@ and uses a single joint progress argument. A [dangling name](CSL/CommandLogPriva
 for `d` in the input can break the converse even for a one-port
 library which never reads through that name.
 
+### Who allocates and returns the slot?
+
+The [managed client](CSL/CommandLogClient.lean) needs just the root
+cell `d` beside the requests. It runs the preceding client between
+`*d := alloc(unit)` and `free(*d); *d := unit`. The root may initially
+contain different old data on different requests. The final heap
+contains the log and the reset root. A retry still requires a genuine
+success somewhere in the group. [Before cleanup](CSL/CommandLogProjection.lean)
+that obligation can be checked separately for each destination.
+[Readable events](CSL/CommandMarked.lean) connect the two contracts.
+
+Resource action has two useful frame rules. Ordinary frame changes
+the right-hand assertion. The [other rule](CSL/CommandResourceFrame.lean)
+changes the left-hand heap predicate. For a constructed command `c`,
+
+```text
+{Upper F} c {Upper G}    iff    for every P,  {F • P} c {G • P}
+```
+
+Here `Upper F` bounds every heap by F. Ordinary frame supplies coverage,
+then Focus preserves a witness for each member of the untouched group.
+This allows the workspace to change as the command allocates or frees.
+The untouched group may satisfy any joint assertion. An exact input
+group alone cannot replace the upper-bound premise. A [waiting
+caller](CSL/CommandResourceWait.lean) can disappear while another
+caller returns.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.

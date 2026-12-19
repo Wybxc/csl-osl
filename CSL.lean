@@ -22,6 +22,8 @@ import CSL.CommandSlot
 import CSL.CommandSlotCases
 import CSL.CommandFiber
 import CSL.CommandFootprint
+import CSL.CommandResourceFrame
+import CSL.CommandResourceWait
 import CSL.CommandSettlement
 import CSL.CommandSettlementCases
 import CSL.CommandPortContracts
@@ -108,6 +110,9 @@ import CSL.CommandLogFootprint
 import CSL.CommandLogRequirement
 import CSL.CommandClaim
 import CSL.CommandLogPrivate
+import CSL.CommandMarked
+import CSL.CommandLogProjection
+import CSL.CommandLogClient
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

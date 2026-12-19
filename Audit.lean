@@ -1556,3 +1556,22 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.changing_slots
 #print axioms CSL.Cmd.Settlement.dangling_log_source
 #print axioms CSL.Cmd.Settlement.dangling_log
+
+#print axioms CSL.Cmd.frame_left
+#print axioms CSL.Cmd.frame_left_iff
+#print axioms CSL.Cmd.allocate_frame
+#print axioms CSL.Cmd.close_frame
+#print axioms CSL.Cmd.wait_loses_caller
+#print axioms CSL.Cmd.cond_hit_iff
+#print axioms CSL.Cmd.resource_cond_hit
+#print axioms CSL.Cmd.Settlement.recorded_with
+#print axioms CSL.Cmd.Settlement.recorded_fusion
+#print axioms CSL.Cmd.Settlement.forget_destinations
+#print axioms CSL.Cmd.Settlement.return_status
+#print axioms CSL.Cmd.Settlement.open_status
+#print axioms CSL.Cmd.Settlement.managedLog_source
+#print axioms CSL.Cmd.Settlement.managed_log
+#print axioms CSL.Cmd.Settlement.logged_claim_source
+#print axioms CSL.Cmd.Settlement.logged_claim
+#print axioms CSL.Cmd.Settlement.managed_reused
+#print axioms CSL.Cmd.Settlement.logged_claim_ready

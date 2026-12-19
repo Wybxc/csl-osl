@@ -1,4 +1,4 @@
-import CSL.CommandFootprint
+import CSL.CommandResourceFrame
 
 /-! A freshly allocated address can be used as a logical parameter.
 The continuation is the same command for every address. It reads its
@@ -117,10 +117,9 @@ theorem resource_unique (single : ∀ ⦃h g⦄, F h → F g → h = g) (P : HCt
 group. Its contents before and after are fixed values. -/
 theorem reset_slot (p old w : Value Loc) (P : HCtx Loc) :
     Triple (Resource (pt p old) P) [cmd| *p := w] (Resource (pt p w) P) := by
-  rw [resource_unique (pt_unique _ _),resource_unique (pt_unique _ _)]
-  have set := assign emp p old w (e := val w) (fun _ _ => rfl)
+  have set := assign_upper p old w emp (d := val p) (e := val w) (fun _ _ => ⟨rfl,rfl⟩)
   rw [hsep_emp,hsep_emp] at set
-  exact independent set (.store (.val _) (.val _)) (tight_atom _) P
+  exact frame_left set (.store (.val _) (.val _)) P
 
 
 /-- Adding a fixed frame to an exact local group preserves the exact
