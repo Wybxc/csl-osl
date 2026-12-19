@@ -217,3 +217,20 @@ run_cmd do
 #print axioms CSL.Queue.no_one_call_test
 #print axioms CSL.Queue.enroll_isolated
 #print axioms CSL.Queue.enroll_buffered
+
+#print axioms CSL.HeapLang.FiniteCover.limit_of_misses
+#print axioms CSL.HeapLang.Generated.tracks
+#print axioms CSL.HeapLang.finite_cover
+#print axioms CSL.HeapLang.finite_answers
+#print axioms CSL.HeapLang.finite_progress
+#print axioms CSL.HeapLang.uniform_while
+#print axioms CSL.HeapLang.finite_choice
+#print axioms CSL.HeapLang.chain_atom
+#print axioms CSL.HeapLang.chain_hits
+#print axioms CSL.HeapLang.chain_exact
+#print axioms CSL.Counter.all_timers
+#print axioms CSL.Counter.one_test
+#print axioms CSL.Counter.no_depth_for_all
+#print axioms CSL.Counter.all_balances
+#print axioms CSL.Counter.no_depth_for_balances
+#print axioms CSL.Counter.no_common_support

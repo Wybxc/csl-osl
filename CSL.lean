@@ -9,3 +9,4 @@ import CSL.Regression
 import CSL.NumberingCases
 import CSL.SurfaceTests
 import CSL.Retry
+import CSL.Counter

@@ -99,6 +99,24 @@ with its least fixed point proof.
 [Columns](CSL/Fiber.lean), [auxiliary contracts](CSL/Contracts.lean) and
 [allocator independence](CSL/Blind.lean) support stronger conclusions.
 
+## Uniform progress
+
+For a **fixed input row**, if each policy has a finite successful run
+of a public loop, one outer unfolding depth suffices to keep at least
+one such run per policy. This follows from a more general finite-cover
+theorem for arbitrary families of first-order programs. The proof uses
+[finite tables of offers](CSL/PolicyLimit.lean) and [induction on program
+construction](CSL/FiniteCover.lean). It needs neither countable locations
+nor deterministic allocation.
+
+[The group result](CSL/Uniform.lean) allows an infinite exact input
+group. For increasing approximations it preserves safety, collective
+progress and the upper closure of any postcondition. Finitely many
+required hits with finitely supported tests can be retained as well.
+In particular a finite exact output can be kept in full. [Counterexamples](CSL/Counter.lean) separate this from a bound across all input
+groups or preservation of every member of an infinite output. The proofs
+establish existence. Computing a bound remains a separate question.
+
 ## Clients and limits
 
 | Question | Proofs and counterexamples |
