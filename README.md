@@ -299,6 +299,34 @@ answered paths need a cell. The producer may use any implementation
 of the submission service. The grouped client preserves both decisions
 per number and admits an independent background.
 
+### How many witnesses have to be checked together?
+
+Say that hitting every target in a family forces a hit on another
+target. For nonempty index type `I`, conjunctions of these implications
+have an [exact description](CSL/JointCoverage.lean). If every tuple
+of rows indexed by `I` in a group fits in a subgroup satisfying the
+assertion, the group must satisfy it too. Tuples may repeat rows.
+Weakest public preconditions preserve this property. One position
+gives closure under nonempty unions. In the [ledger](CSL/JointLedger.lean),
+two suffice to compare request numbers. Using just one would require
+a single number for every possible call.
+
+At a fixed visible input, one premise can be chosen to imply the
+conclusion on every indexing. Otherwise, merging executions witnessing
+the failures would refute the original contract. [This exchange](CSL/JointCut.lean)
+holds for all union-closed entrances exactly when failures of the
+conclusion are closed under nonempty unions. The choice of premise
+can depend on the whole input. [Tests on a single row](CSL/Reachability.lean)
+can recover the relevant predicates even for calls that may be silent.
+
+An implication with n premises has a [sharp bound](CSL/Alternatives.lean).
+Whenever a public cut exists, a disjunction of at most n + 1 contracts
+suffices. Each requires a row bound and one hit. One case ensures the
+conclusion directly, while each other case checks a single implication.
+Even identity on empty heaps can require all n + 1 if each alternative
+must be order convex and closed under binary unions. The bound applies
+only to this disjunctive form of the intermediate contract.
+
 ### Does the client own this handle?
 
 Consider `if: x = #() then ref #() else x`. The caller can request a

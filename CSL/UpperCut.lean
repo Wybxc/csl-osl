@@ -42,6 +42,27 @@ theorem Triple.upper_reindex (t : Triple P (f ;; g) (Upper Q))
   refine ⟨safe,fun live => ⟨⟨_,live⟩,⟨safe,fun _ => Iff.rfl⟩,l,?_,q⟩⟩
   exact fun y hy => i ((e.mem y).mp (hf.reindex_bound hg h a u d hy))
 
+/-- A single-row call can guarantee a hit exactly when it is safe
+and produces a suitable witness at every policy. -/
+theorem hit_at_row {x : Row Loc} :
+    Triple (AtRow x) g (Lower (Upper (Atom W))) ↔
+      ∀ a, ¬ g x a none ∧ ∃ y, g x a (some y) ∧ row W y := by
+  constructor
+  · intro t a
+    obtain ⟨s,h,u⟩ := t.test a x (fun _ => Iff.rfl)
+    obtain ⟨y,m,q⟩ := lower_upper_atom.mp u
+    exact ⟨h.safe,y,(h.mem y).mpr m,q⟩
+  · intro e
+    have b : BoundedBy (AtRow x) g (fun _ _ => True) := by
+      intro s h y m a z out
+      have k : y = x := (h y).mp m
+      subst y
+      cases z with
+      | none => exact False.elim ((e a).1 out)
+      | some y => exact ⟨_,rfl,trivial⟩
+    have f : Forces (AtRow x) g W := fun _ h => ⟨x,(h x).mpr rfl,fun a => (e a).2⟩
+    exact (Triple.of_bound_hit b f).weaken (fun _ h => h.2)
+
 /-- For a fixed hit, collect all single rows whose calls would
 guarantee that hit in isolation. That row predicate already suffices
 as a public certificate. Safety of the other rows is handled separately. -/
@@ -56,15 +77,7 @@ theorem Triple.hit_cut (t : Triple M g (Lower (Upper (Atom W)))) :
     have safe (a : Allocator Loc) : ¬ g x a none := by
       obtain ⟨_,h,_⟩ := t.run (spread_sees _) m
       exact step_safe h (x := x) (a := a) ⟨_,hx,rfl⟩
-    have b : BoundedBy (AtRow x) g (fun _ _ => True) := by
-      intro r h y u a z p
-      have e : y = x := (h y).mp u
-      subst y
-      cases z with
-      | none => exact False.elim (safe a p)
-      | some w => exact ⟨_,rfl,trivial⟩
-    have d : Forces (AtRow x) g W := fun _ h => ⟨x,(h x).mpr rfl,force⟩
-    exact (Triple.of_bound_hit b d).weaken (fun _ p => p.2)
+    exact hit_at_row.mpr (fun a => ⟨safe a,force a⟩)
   · apply (triple_from_upper_iff ?_).mpr
     · exact fun x m a => (show Triple (AtRow x) g (Lower (Upper (Atom W))) from m).test a x
         (fun _ => Iff.rfl)

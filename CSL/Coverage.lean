@@ -25,31 +25,39 @@ theorem Triple.boundedBy (t : Triple P c Q) (u : Q ⊢ᶜ Upper (Atom q)) : Boun
   | none => exact False.elim (step_safe k e h)
   | some y => exact ⟨y,rfl,upper_atom.mp (u b) ((exit_iff k y).mpr ⟨a,x,e,h⟩)⟩
 
+/-- Retain every policy satisfying the given condition at its own row.
+This constructs one legitimate input for a public contract if every
+required row has at least one policy left. -/
+theorem collect_rows {D : Row Loc → Allocator Loc → Prop}
+    (cover : ∀ x, r.has x → ∃ a, D x a) :
+    ∃ X, Sees X r ∧ ∀ a x, X a (some x) ↔ r.has x ∧ D x a := by
+  let X : Collect Loc := fun a z => ∃ x, r.has x ∧ D x a ∧ z = some x
+  have e (a x) : X a (some x) ↔ r.has x ∧ D x a := by
+    refine ⟨?_,fun p => ⟨x,p.1,p.2,rfl⟩⟩
+    rintro ⟨y,m,n,b⟩; cases Option.some.inj b; exact ⟨m,n⟩
+  refine ⟨X,⟨?_,?_⟩,e⟩
+  · rintro ⟨_,_,_,_,bad⟩; cases bad
+  · intro x
+    constructor
+    · rintro ⟨a,p⟩; exact ((e a _).mp p).1
+    · intro m
+      obtain ⟨a,u⟩ := cover x m
+      exact ⟨a,(e a x).mpr ⟨m,u⟩⟩
+
 /-- Otherwise take all bad pairs (x,a) at once. They still project onto
 the entire input group and fail the promised hit. -/
 theorem Triple.forces (t : Triple P c Q) (u : Q ⊢ᶜ Lower (Upper (Atom w))) : Forces P c w := by
   intro r p
   apply Classical.byContradiction; intro bad
   let fails (x : Row Loc) (a : Allocator Loc) := ¬ ∃ y, c x a (some y) ∧ row w y
-  let A : Collect Loc := fun a z => ∃ x, r.has x ∧ fails x a ∧ z = some x
-  have vis : Sees A r := by
-    constructor
-    · rintro ⟨_,_,_,_,e⟩; contradiction
-    · intro x; constructor
-      · rintro ⟨a,y,hy,_,e⟩; cases Option.some.inj e; exact hy
-      · intro hx
-        have ex : ∃ a, fails x a := by
-          apply Classical.byContradiction; intro no
-          exact bad ⟨x,hx,fun a => by
-            apply Classical.byContradiction; intro f
-            exact no ⟨a,f⟩⟩
-        obtain ⟨a,f⟩ := ex
-        exact ⟨a,x,hx,f,rfl⟩
+  have cover (x) (hx : r.has x) : ∃ a, fails x a := by
+    apply Classical.byContradiction; intro no
+    exact bad ⟨x,hx,fun a => Classical.byContradiction fun f => no ⟨a,f⟩⟩
+  obtain ⟨A,vis,e⟩ := collect_rows cover
   obtain ⟨s,k,b⟩ := t.run vis p
   obtain ⟨y,hy,wy⟩ := lower_upper_atom.mp (u b)
-  obtain ⟨a,x,⟨v,_,f,e⟩,m⟩ := (exit_iff k y).mp hy
-  cases Option.some.inj e
-  exact f ⟨y,m,wy⟩
+  obtain ⟨a,x,m,o⟩ := (exit_iff k y).mp hy
+  exact ((e a x).mp m).2 ⟨y,o,wy⟩
 
 theorem Forces.witness (d : Forces P c w) (h : Sees X r) (p : P r) :
     ∃ y, observe (extend c X) (some y) ∧ row w y := by
