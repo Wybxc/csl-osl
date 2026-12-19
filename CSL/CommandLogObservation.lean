@@ -65,19 +65,21 @@ private theorem direct_run (m : hsep (releasable (.loc q) (.loc r))
   rw [seq_single _ reset]
   exact log_decision_eval m a o
 
-/-- The log inspects offers on just one heap. A second policy may
-differ everywhere else, even on other admissible input heaps. -/
-theorem log_same_offers (q r d t : Loc) :
+/-- Reading the fixed root introduces no second source of offers.
+The two witnesses cover all ways of issuing and retrying. -/
+theorem log_installed_eval
+    (left : hsep (hsep (releasable (.loc q) (.loc r)) (pt (.loc t) .unit))
+      (pt (.loc d) (.loc t)) h) (a : Allocator Loc) (o) :
     let x := Value.loc q
     let y := Value.loc r
-    let slot := pt (.loc t) .unit
-    let shape := hsep (hsep (releasable x y) slot) (pt (.loc d) (.loc t))
     let finish := logTo x y (load (val (.loc d)))
+    let T := Heap.cell t (.unit : Value Loc)
     let D := Heap.cell d (.loc t)
-    let base := (Heap.cell q (.unit : Value Loc)).join (Heap.cell t .unit)
-    ∀ g, shape g → ∀ j, shape j → ∀ a b : Allocator Loc,
-      (a.down D).offers base = (b.down D).offers base → finish g a = finish j b := by
-  intro x y slot shape finish D base g left j right a a2 offers
+    let base := (Heap.cell q .unit).join T
+    finish h a o ↔ ∃ b, (a.down D).offers base b ∧ ∃ j, (a.down D).offers base j ∧
+      o = some (((Heap.cell q (if b = r then .bool (decide (j = r)) else .unit)).join T).join D) := by
+  intro x y finish T D base
+  let slot := pt (.loc t) .unit
   let f := Heap.cell d (.loc t)
   let direct := logTo x y (val (.loc t))
   have made : Program direct := (logTo_source (Loc := Loc) (n := 3) 0 1 (.port 2)).program
@@ -91,20 +93,34 @@ theorem log_same_offers (q r d t : Loc) :
     rw [show finish (u.join f) a = direct (u.join f) a from logTo_agrees q r d t u a cut safe]
     exact (made.simulates a _ f cut safe).2 z
   obtain ⟨u,v,sep,rfl,l,e⟩ := left
-  obtain ⟨i,w,cut,rfl,p,b⟩ := right
-  rw [pt_loc] at e b
-  subst v w
+  rw [pt_loc] at e
+  subst v
+  rw [compare a l sep]
+  constructor
+  · rintro ⟨g,m,rfl⟩
+    obtain ⟨b,w,j,n,r⟩ := (direct_run l _ _).mp m
+    exact ⟨b,w,j,n,by rw [Option.some.inj r]⟩
+  · rintro ⟨b,w,j,n,rfl⟩
+    exact ⟨_,(direct_run l _ _).mpr ⟨b,w,j,n,rfl⟩,rfl⟩
+
+/-- The log inspects offers on just one heap. A second policy may
+differ everywhere else, even on other admissible input heaps. -/
+theorem log_same_offers (q r d t : Loc) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let slot := pt (.loc t) .unit
+    let shape := hsep (hsep (releasable x y) slot) (pt (.loc d) (.loc t))
+    let finish := logTo x y (load (val (.loc d)))
+    let D := Heap.cell d (.loc t)
+    let base := (Heap.cell q (.unit : Value Loc)).join (Heap.cell t .unit)
+    ∀ g, shape g → ∀ j, shape j → ∀ a b : Allocator Loc,
+      (a.down D).offers base = (b.down D).offers base → finish g a = finish j b := by
+  intro x y slot shape finish D base g left j right a a2 offers
   funext z
   apply propext
-  rw [compare a l sep,compare a2 p cut]
-  apply exists_congr
-  intro g
-  apply and_congr_left'
-  rw [show direct _ _ (some g) ↔ _ from direct_run l (a.down f) (some g),
-    show direct _ _ (some g) ↔ _ from direct_run p (a2.down f) (some g)]
+  refine (log_installed_eval left a z).trans (Iff.trans ?_ (log_installed_eval right a2 z).symm)
   dsimp [base,D] at offers
-  unfold f
-  rw [offers]
+  simp only [offers]
 
 /-- No decision information, including the ledger payload, remains
 after this suffix. The destination and the policy are held fixed. -/

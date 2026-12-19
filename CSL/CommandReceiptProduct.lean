@@ -13,7 +13,7 @@ def issued (x y : Value Loc) : HCtx Loc :=
   Sep (Upper (Atom (fun h => ∃ w, hsep (pt x w) (pt w .unit) h)))
     (Plus (Atom (pt y (.bool true))) (Atom (pt y (.bool false))))
 
-private theorem flags (t : Loc) (s : Group (Heap Loc)) :
+theorem flags (t : Loc) (s : Group (Heap Loc)) :
     Plus (Atom (pt (.loc t) (.bool true))) (Atom (pt (.loc t) (.bool false))) s ↔
       ∀ g, s.has g ↔ ∃ w, g = Heap.cell t (.bool w) := by
   rw [pt_loc,pt_loc,plus_iff]

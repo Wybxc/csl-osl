@@ -8,6 +8,48 @@ noncomputable section
 open Classical
 variable {Loc : Type} [InfiniteLoc Loc] {q r t : Loc} {h : Heap Loc}
 
+/-- Use the same realizations both with a supplied cell and with a
+rooted workspace. Only the availability of the old ledger matters. -/
+theorem retry_offers {base : Heap Loc} (yes : base.get r = none)
+    {s : Group (Heap Loc)} (bound : retryOutcomes (.loc q) s) :
+    let state := fun (b j : Loc) =>
+      Heap.cell q (if b = r then .bool (decide (j = r)) else .unit)
+    ∃ A : Allocator Loc → Prop, ∀ g, s.has g ↔ ∃ a, A a ∧ ∃ b, a.offers base b ∧
+      ∃ j, a.offers base j ∧ g = state b j := by
+  intro state
+  obtain ⟨p,away⟩ := (base.put r (some .unit)).fresh
+  have dist : p ≠ r := by rintro rfl; simp at away
+  have no : base.get p = none := by rwa [Heap.get_other _ _ dist] at away
+  rcases bound with safe|all
+  · refine ⟨(fun a => ∃ b, base.get b = none ∧
+      s.has (state b b) ∧ a = prefer (fun _ => b)),?_⟩
+    intro g
+    constructor
+    · intro i
+      have single : ∃ b, base.get b = none ∧ g = state b b := by
+        rcases upper_atom.mp safe i with m|m
+        · exact ⟨p,no,by simpa [state,dist] using m⟩
+        · exact ⟨r,yes,by simpa [state] using m⟩
+      obtain ⟨b,unused,rfl⟩ := single
+      have offer : (prefer (fun _ => b)).offers base b := (prefer_free unused _).mpr rfl
+      exact ⟨_,⟨b,unused,i,rfl⟩,b,offer,b,offer,rfl⟩
+    · rintro ⟨_,⟨a,spare,m,rfl⟩,b,w,j,l,rfl⟩
+      have e : b = a := (prefer_free spare _).mp w
+      have f : j = a := (prefer_free spare _).mp l
+      rwa [e,f]
+  · refine ⟨(· = Allocator.allFree),?_⟩
+    intro g
+    rw [all]
+    constructor
+    · rintro ((m|m)|m)
+      · exact ⟨_,rfl,p,no,p,no,by simpa [state,dist] using m⟩
+      · exact ⟨_,rfl,r,yes,r,yes,by simpa [state] using m⟩
+      · exact ⟨_,rfl,r,yes,p,no,by simpa [state,dist] using m⟩
+    · rintro ⟨_,_,b,_,j,_,rfl⟩
+      by_cases e : b = r
+      · by_cases f : j = r <;> simp [state,e,f]
+      · simp [state,e]
+
 /-- Fix even the exact initial decision. Every group allowed by the
 contract can be produced. In particular the two good states together
 can be obtained with two policies, without a failure. -/
@@ -60,40 +102,8 @@ theorem log_attains (qr : q ≠ r) (rt : r ≠ t)
       exact (Option.some.inj v).symm ▸ i
   have yes : base.get r = none := by simp [base,T,Heap.cell,Heap.get_other _ _ qr.symm,
     Heap.get_other _ _ rt]
-  obtain ⟨p,away⟩ := InfiniteLoc.fresh [q,r,t]
-  have dist : p ≠ q ∧ p ≠ r ∧ p ≠ t := by simpa using away
-  have no : base.get p = none := by simp [base,T,Heap.cell,Heap.get_other _ _ dist.1,
-    Heap.get_other _ _ dist.2.2]
-  rcases bound with safe|all
-  · apply build (fun a => ∃ b, base.get b = none ∧
-      s.has (state b b) ∧ a = prefer (fun _ => b))
-    intro g
-    constructor
-    · intro i
-      have single : ∃ b, base.get b = none ∧ g = state b b := by
-        rcases upper_atom.mp safe i with m|m
-        · exact ⟨p,no,by simpa [state,dist.2.1] using m⟩
-        · exact ⟨r,yes,by simpa [state] using m⟩
-      obtain ⟨b,unused,rfl⟩ := single
-      have offer : (prefer (fun _ => b)).offers base b := (prefer_free unused _).mpr rfl
-      exact ⟨_,⟨b,unused,i,rfl⟩,b,offer,b,offer,rfl⟩
-    · rintro ⟨_,⟨a,spare,m,rfl⟩,b,w,j,l,rfl⟩
-      have e : b = a := (prefer_free spare _).mp w
-      have f : j = a := (prefer_free spare _).mp l
-      rwa [e,f]
-  · apply build (· = Allocator.allFree)
-    intro g
-    rw [all]
-    constructor
-    · rintro ((m|m)|m)
-      · exact ⟨_,rfl,p,no,p,no,by simpa [state,dist.2.1] using m⟩
-      · exact ⟨_,rfl,r,yes,r,yes,by simpa [state] using m⟩
-      · exact ⟨_,rfl,r,yes,p,no,by simpa [state,dist.2.1] using m⟩
-    · rintro ⟨_,_,b,_,j,_,rfl⟩
-      by_cases e : b = r
-      · by_cases f : j = r <;> simp [state,e,f]
-      · simp [state,e]
-
+  obtain ⟨A,eq⟩ := retry_offers yes bound
+  exact build A eq
 
 /-- With one fixed allocator and one installed cell the two good
 states together force failure. After observing a union of policies

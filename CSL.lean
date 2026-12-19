@@ -133,6 +133,13 @@ import CSL.CommandLogAlternatives
 import CSL.CommandLogRange
 import CSL.CommandMissingWrite
 import CSL.CommandLogDelivery
+import CSL.CommandVetoMove
+import CSL.CommandVetoProduct
+import CSL.CommandMarkedExit
+import CSL.CommandAuditRange
+import CSL.CommandVetoRange
+import CSL.CommandAuditWait
+import CSL.CommandLogInclusion
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

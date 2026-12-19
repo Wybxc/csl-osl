@@ -892,6 +892,41 @@ reviewer contracts. Attainability of the four individual groups does
 not imply that arbitrary combinations of groups are possible across
 classes.
 
+### Can approvals and denials share the same retry states?
+
+Take the three requests above (pending, positive, zero), distinct
+header, ledger and root addresses, and an arbitrary old root value.
+The following services all satisfy the **same exact review contract**.
+They give different public postconditions after the client allocates a
+workspace, logs each decision and returns the workspace.
+
+| Service | Allowed retry groups for approvals and denials | Pairs |
+| --- | --- | --- |
+| [Direct review](CSL/CommandAuditRange.lean) | Any two of the four groups above, possibly equal | 16 |
+| [Review with a possible veto](CSL/CommandVetoRange.lean) | Approval group included in denial group | 9 |
+| [Wait on zero too, then allow a veto](CSL/CommandAuditWait.lean) | Equal groups | 4 |
+
+Each linked theorem characterizes **all** public postconditions. The
+counts follow by listing the allowed pairs. Waiting on zero sacrifices
+an answer for that input. The last service is unsuitable if the caller
+also tests zero in isolation.
+
+[Move the veto](CSL/CommandVetoMove.lean) to a choice between keeping
+the final decision and setting it to false. Before issuing a receipt,
+the logger normalizes both decisions to the same heap. This makes the
+rewrite valid at the same policy on each admitted input, even for a
+replacement veto library using temporary allocations. The library must
+deliver both the original decision and denial on each decision class
+under the upper-bound contracts, with a disposable ledger on approval
+and only the header on denial. The proof then uses independent framing
+on the [last choice](CSL/CommandVetoProduct.lean) with the complete
+retry group as background.
+
+The [tests and strict counterexamples](CSL/CommandLogInclusion.lean)
+use only the two final cells. Direct review need not share even one
+state. A veto can leave additional states on denials. The decision
+cell is modified, so the product is a property of the result.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
