@@ -330,6 +330,33 @@ The selection of safe experiments and the postcondition are relative
 to the reference. This uses the language's arbitrary choice and general
 group predicates. It gives no finite or computable testing procedure.
 
+### Substitution inside a choice
+
+When an alternative branch can use the same indexed input, matching
+some other reference execution need not preserve the contract. At a
+fixed entrance, compare complete visible results on **the same input**
+after each suffix safe on the reference throughout that entrance.
+[This is exact](CSL/SameInput.lean), including when the reference arm
+alone is silent. [A swap of two flags](CSL/BranchClients.lean) separates
+this requirement from preservation of every sequential contract.
+
+For replacement across **all** entrances, a finite wrapper suffices.
+Choose between unit, the candidate reply paired with false,
+and the reference reply paired with true. On the maximal safe domain
+of the reference, require the two families of value and heap results
+to agree after dropping the bit. The unit alternative makes silence
+observable. The postcondition compares ordinary lower-of-upper tests.
+
+[The resulting preorder](CSL/Refinement.lean) requires exact equality
+at every policy on each row safe for the reference at every policy.
+There is no obligation on any other row. This is the largest relation
+on public unary programs preserving all triples and compatible with
+postcomposition and choice. It also supports preceding calls, lexical
+let and effectful loops. Any reached row and any fault from that row
+can be combined at the policy offering all fresh addresses. This uses
+program construction. Comparing normal results at this policy alone
+would be unsound.
+
 ## How much does the input type matter?
 
 Changing the input type makes a difference. For the two linked
