@@ -23,23 +23,6 @@ private theorem move_step (s : Nat → Renaming Loc) (act : Renaming Loc → A �
 
 private def Settles (f : Nat → A) (y : A) : Prop := ∃ N, ∀ n ≥ N, f n = y
 
-private theorem distinct (xs : List Loc) :
-    ∃ r : Nat → Loc, (∀ i, r i ∉ xs) ∧ ∀ i j, i < j → r i ≠ r j := by
-  let pick (l : List Loc) := Classical.choose (InfiniteLoc.fresh l)
-  let used : Nat → List Loc := Nat.rec xs (fun _ l => pick l :: l)
-  have inc {i j} (h : i ≤ j) : used i ⊆ used j := by
-    induction h with
-    | refl => exact fun _ m => m
-    | step _ ih => exact fun _ m => List.mem_cons_of_mem _ (ih m)
-  refine ⟨fun i => pick (used i),fun i m =>
-    choose_spec (InfiniteLoc.fresh (used i)) (inc (Nat.zero_le i) m),?_⟩
-  intro i j h e
-  have k : pick (used i) ∈ used (i+1) := List.mem_cons_self
-  change pick (used i) = pick (used j) at e
-  have m := inc h k
-  rw [e] at m
-  exact choose_spec (InfiniteLoc.fresh (used j)) m
-
 /-- The protected names are fixed throughout. Each other name passes
 through the reserved slot at most once and then stays put. -/
 private theorem shifts (xs : List Loc) (p : Loc) (spare : p ∉ xs) :
@@ -47,7 +30,7 @@ private theorem shifts (xs : List Loc) (p : Loc) (spare : p ∉ xs) :
       (∀ ys : List Loc, ∀ N : Nat, ∃ n ≥ N, (s n).loc p ∉ ys) ∧
       (∀ t, t ≠ p → ∃ q, Settles (move s Renaming.loc q) t) ∧
       ∀ q, ∃ t, t ≠ p ∧ Settles (move s Renaming.loc q) t := by
-  obtain ⟨r,free,sep⟩ := distinct (p :: xs)
+  obtain ⟨r,free,sep⟩ := InfiniteLoc.distinct (p :: xs)
   let s (i) := swap p (r i)
   have ne (i) : r i ≠ p := fun e => free i (List.mem_cons.mpr (.inl e))
   have stay (i j) (h : i < j) : (s j).loc (r i) = r i := by

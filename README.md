@@ -269,6 +269,25 @@ The answer depends on what the next client can do.
   characterize the Kleisli extensions of semantic arrows. Program
   construction remains a separate requirement.
 
+### Which allocation offers matter at a cut?
+
+A single reply or fault of a generated computation needs only a
+[finite list of offers](CSL/Offers.lean). At a cut we can ask whether
+one source of a given row supplies all the offers on such a list.
+[Composition](CSL/OfferView.lean) combines the list requested by the
+suffix with the evidence for the preceding reply. The empty list
+recovers ordinary row membership. A separate bit tracks failure.
+
+For **all semantic arrows with finite positive evidence**, these
+questions are exact. The [least testing family](CSL/PolicyTests.lean)
+for all ordinary contracts consists of policies with one default at
+each heap and finitely many additional offers in total. Tests can mix
+policies arbitrarily. This family suffices for every public program.
+[Unvisited heaps](CSL/Unvisited.lean) explain why both lower bounds
+are strict overestimates for generated programs. In particular one
+fixed single-valued policy can be dropped from that family while
+preserving all ordinary contracts.
+
 ### How expressive must the intermediate assertion be?
 
 Fix the suffix and desired postcondition. Permit arbitrary entrances

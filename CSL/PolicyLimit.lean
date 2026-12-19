@@ -1,4 +1,5 @@
 import CSL.Opacity
+import CSL.Offers
 
 /-! Finite observations of heap-dependent allocation. A partial table
 records positive offers, not a deterministic function or an enumeration
@@ -80,12 +81,9 @@ namespace FiniteCover
 open Renaming
 variable [InfiniteLoc Loc] {win : I → Allocator Loc → Prop}
 
-private def supplies (a : Allocator Loc) (t : List (Heap Loc × Loc)) : Prop :=
-  ∀ hp ∈ t, a.offers hp.1 hp.2
-
 /-- No finite family covers the policies that supply this table. -/
 private def misses (win : I → Allocator Loc → Prop) (t : List (Heap Loc × Loc)) : Prop :=
-  ∀ js : List I, ∃ a, supplies a t ∧ ∀ i ∈ js, ¬ win i a
+  ∀ js : List I, ∃ a, Allocator.supplies a t ∧ ∀ i ∈ js, ¬ win i a
 
 private theorem extend_one
     (symm : Supported (fun s => ∀ i a, win i (s.policy a) → win i a))
@@ -97,7 +95,7 @@ private theorem extend_one
   obtain ⟨xs,f⟩ := symm.and ((Supported.storage h).and table)
   obtain ⟨q,hq⟩ := InfiniteLoc.fresh xs
   apply Classical.byContradiction; intro no
-  have cover (p : Loc) : ∃ js : List I, ∀ a, supplies a ((h,p)::t) →
+  have cover (p : Loc) : ∃ js : List I, ∀ a, Allocator.supplies a ((h,p)::t) →
       ¬ (∀ i ∈ js, ¬ win i a) := by
     apply Classical.byContradiction; intro d
     refine no ⟨p,fun js => ?_⟩
@@ -219,7 +217,7 @@ theorem limit_of_misses
     ∃ d : Limit Loc, (∀ v ∈ vs, d.value v) ∧ (∀ h ∈ hs, d.heap h) ∧
       ∀ n (js : List I), ∃ a, d.stage n a ∧ ∀ i ∈ js, ¬ win i a := by
   have init : misses win [] := by
-    intro js; obtain ⟨a,g⟩ := bad js; exact ⟨a,by simp [supplies],g⟩
+    intro js; obtain ⟨a,g⟩ := bad js; exact ⟨a,by simp [Allocator.supplies],g⟩
   obtain ⟨s,base,lost,next⟩ := layers symm init vs hs
   have mv {i n : Nat} (e : i ≤ n) : (s i).values ⊆ (s n).values := by
     apply persists (f := fun j => (s j).values) _ e
@@ -262,7 +260,7 @@ theorem limit_of_misses
     policy := a
     value := V
     heap := H
-    stage := fun n b => supplies b (s n).table
+    stage := fun n b => Allocator.supplies b (s n).table
     earlier := ?_
     unit := lit 0 _ (by simp)
     bool := fun b => lit 0 _ (by cases b <;> simp)

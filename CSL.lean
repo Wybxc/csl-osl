@@ -38,3 +38,4 @@ import CSL.Finalization
 import CSL.Alternatives
 import CSL.JointLedger
 import CSL.DomainCases
+import CSL.Unvisited
