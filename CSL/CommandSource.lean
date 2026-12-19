@@ -76,5 +76,47 @@ theorem Source.program {c : (Fin n → Loc) → Cmd Loc} (hc : Source c)
   | branch t _ _ l r => exact .branch (t.readOnly ι) l r
   | loop t _ ih => exact .loop (t.readOnly ι) ih
 
+/-- Static wiring only chooses from the client's declared entries.
+It may drop, duplicate or permute them. -/
+theorem Operand.reindex {m : Nat} {e : (Fin n → Loc) → Expr Loc} (he : Operand e)
+    (w : Fin n → Fin m) : Operand (fun ι : Fin m → Loc => e (ι ∘ w)) := by
+  induction he with
+  | lit u => exact .lit u
+  | port i => exact .port (w i)
+  | load _ u => exact .load u
+  | equal _ _ l r => exact .equal l r
+  | arith op _ _ l r => exact .arith op l r
+  | less _ _ l r => exact .less l r
+  | select _ _ _ t l r => exact .select t l r
+
+/-- Link an already certified library without examining its implementation
+or any actual address. No disjointness of the entry cells follows. -/
+theorem Source.reindex {m : Nat} {c : (Fin n → Loc) → Cmd Loc} (hc : Source c)
+    (w : Fin n → Fin m) : Source (fun ι : Fin m → Loc => c (ι ∘ w)) := by
+  induction hc with
+  | «skip» => exact .skip
+  | diverge => exact .diverge
+  | store d e => exact .store (d.reindex w) (e.reindex w)
+  | alloc d e => exact .alloc (d.reindex w) (e.reindex w)
+  | free d => exact .free (d.reindex w)
+  | seq _ _ l r => exact .seq l r
+  | @choice J inst cs _ ih =>
+    exact .choice (cs := fun j ι => cs j (ι ∘ w)) ih
+  | branch t _ _ l r => exact .branch (t.reindex w) l r
+  | loop t _ ih => exact .loop (t.reindex w) ih
+
+/-- Build the existing admission proof by following the command.
+Resolve the loop and binary choice before unfolding them to a general
+choice. A separately verified library can supply a source proof as a hypothesis. -/
+scoped macro "cmd_source" : tactic =>
+  `(tactic| (
+    repeat' first
+      | assumption
+      | apply Source.either
+      | apply Source.loop
+      | constructor
+      | intro
+    done))
+
 end
 end CSL.Cmd

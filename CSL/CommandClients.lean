@@ -15,29 +15,25 @@ theorem copy_source :
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
       let r := Value.loc (ι 2)
-      [cmd| choose(*p := 0, *p := 1) ;; *q := *p ;; *r := (*p == *q)]) :=
-  .seq (.either (.store (.port 0) (.lit (.int 0))) (.store (.port 0) (.lit (.int 1))))
-    (.seq (.store (.port 1) (.load (.port 0)))
-      (.store (.port 2) (.equal (.load (.port 0)) (.load (.port 1)))))
+      [cmd| choose(*p := 0, *p := 1) ;; *q := *p ;; *r := (*p == *q)]) := by
+  cmd_source
 
 theorem four_source :
     Source (fun ι : Fin 3 → Loc =>
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
       let r := Value.loc (ι 2)
-      [cmd| choose(*p := 0, *p := 1) ;; choose(*q := 0, *q := 1) ;; *r := (*p == *q)]) :=
-  .seq (.either (.store (.port 0) (.lit (.int 0))) (.store (.port 0) (.lit (.int 1))))
-    (.seq (.either (.store (.port 1) (.lit (.int 0))) (.store (.port 1) (.lit (.int 1))))
-      (.store (.port 2) (.equal (.load (.port 0)) (.load (.port 1)))))
+      [cmd| choose(*p := 0, *p := 1) ;; choose(*q := 0, *q := 1) ;; *r := (*p == *q)]) := by
+  cmd_source
 
 theorem save_source :
     Source (fun ι : Fin 1 → Loc =>
       let p := Value.loc (ι 0)
-      [cmd| *p := alloc(*p)]) :=
-  .alloc (.port 0) (.load (.port 0))
+      [cmd| *p := alloc(*p)]) := by
+  cmd_source
 
-theorem probe_source (i : Fin n) : Source (fun ι : Fin n → Loc => probe (.loc (ι i))) :=
-  .seq (.alloc (.port i) (.lit .unit)) (.free (.load (.port i)))
+theorem probe_source (i : Fin n) : Source (fun ι : Fin n → Loc => probe (.loc (ι i))) := by
+  cmd_source
 
 theorem clear_source :
     Source (fun ι : Fin 1 → Loc =>
@@ -48,26 +44,38 @@ theorem clear_source :
 /-- The retry library and the client share the same ports. No command
 is given an address literal expressing the reference address. -/
 theorem recheck_source {c : (Fin n → Loc) → Cmd Loc} (i j : Fin n) (u : Source c) :
-    Source (fun ι => recheck (.loc (ι i)) (.loc (ι j)) (c ι)) :=
-  .branch (.equal (.load (.port i)) (.port j))
-    (.seq (.store (.port i) (.lit .unit))
-      (.seq u (.store (.port i) (.equal (.load (.port i)) (.port j)))))
-    (.store (.port i) (.lit (.bool true)))
+    Source (fun ι => recheck (.loc (ι i)) (.loc (ι j)) (c ι)) := by
+  cmd_source
+
+/-- A one-entry library can be linked twice at the same chosen client
+entry. No unfolding, address-dependent specialization, or extra root is
+needed. The public slot premise is sufficient for the common result. -/
+theorem retry_link {c : (Fin 1 → Loc) → Cmd Loc} (u : Source c) (i j : Fin n)
+    (spec : ∀ θ, Triple (Atom (pt (.loc (θ 0)) .unit)) (c θ)
+      (Upper (Atom (fun h => ∃ w, pt (.loc (θ 0)) w h)))) :
+    let client := fun ι : Fin n → Loc =>
+      let k := c (fun _ => ι i)
+      k ;; recheck (.loc (ι i)) (.loc (ι j)) k
+    Source client ∧ ∀ ι R, Triple (Sep (Atom (pt (.loc (ι i)) .unit)) R) (client ι)
+      (Lower (Sep (Atom (pt (.loc (ι i)) (.bool true))) R)) := by
+  intro client
+  have linked := u.reindex (fun _ => i)
+  exact ⟨linked.seq (recheck_source i j linked),
+    fun ι R => recheck_common _ _ (linked.program ι) (spec (fun _ => ι i)) R⟩
 
 theorem retry_source :
     Source (fun ι : Fin 2 → Loc =>
       let p := Value.loc (ι 0)
       let b := Value.loc (ι 1)
       probe p ;; recheck p b (probe p)) :=
-  .seq (probe_source 0) (recheck_source 0 1 (probe_source 0))
+  (retry_link (probe_source (0 : Fin 1)) 0 1 (fun θ => probe_slot (.loc (θ 0)) .unit)).1
 
 /-- The family of possible delays may be unbounded. Each branch uses
 the same slot, and the natural number is independent of allocation. -/
 theorem delays_source :
     Source (fun ι : Fin 1 → Loc => choice (fun i : Nat =>
-      store (val (.loc (ι 0))) (val (.int i)))) :=
-  .choice (cs := fun i : Nat => fun ι => store (val (.loc (ι 0))) (val (.int i)))
-    (fun i => .store (.port 0) (.lit (.int i)))
+      store (val (.loc (ι 0))) (val (.int i)))) := by
+  cmd_source
 
 theorem delays (p : Value Loc) :
     Triple (Upper (Atom (fun h => ∃ v, pt p v h)))
@@ -80,9 +88,8 @@ theorem delays (p : Value Loc) :
 theorem countdown_source :
     Source (fun ι : Fin 1 → Loc =>
       let p := Value.loc (ι 0)
-      [cmd| while: 0 < *p do *p := (*p - 1)]) :=
-  .loop (.less (.lit (.int 0)) (.load (.port 0)))
-    (.store (.port 0) (.arith _ (.load (.port 0)) (.lit (.int 1))))
+      [cmd| while: 0 < *p do *p := (*p - 1)]) := by
+  cmd_source
 
 theorem unbounded_countdown (p : Value Loc) (R : HCtx Loc) :
     Triple (Sep (Upper (Atom (fun h => ∃ v, pt p v h))) R)
@@ -105,31 +112,29 @@ theorem unbounded_source :
 theorem wait_source :
     Source (fun ι : Fin 1 → Loc =>
       let p := Value.loc (ι 0)
-      [cmd| while: *p do skip]) :=
-  .loop (.load (.port 0)) .skip
+      [cmd| while: *p do skip]) := by
+  cmd_source
 
 theorem freed_guard_source :
     Source (fun ι : Fin 1 → Loc =>
       let p := Value.loc (ι 0)
-      [cmd| while: *p do free(p)]) :=
-  .loop (.load (.port 0)) (.free (.port 0))
+      [cmd| while: *p do free(p)]) := by
+  cmd_source
 
 theorem marking_source :
     Source (fun ι : Fin 2 → Loc =>
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
-      [cmd| if: *p then *q := 1 else *q := 0]) :=
-  .branch (.load (.port 0)) (.store (.port 1) (.lit (.int 1)))
-    (.store (.port 1) (.lit (.int 0)))
+      [cmd| if: *p then *q := 1 else *q := 0]) := by
+  cmd_source
 
 theorem matching_source :
     Source (fun ι : Fin 3 → Loc =>
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
       let r := Value.loc (ι 2)
-      [cmd| choose(*p := 0, *p := 1) ;; *r := (*p == *q)]) :=
-  .seq (.either (.store (.port 0) (.lit (.int 0))) (.store (.port 0) (.lit (.int 1))))
-    (.store (.port 2) (.equal (.load (.port 0)) (.load (.port 1))))
+      [cmd| choose(*p := 0, *p := 1) ;; *r := (*p == *q)]) := by
+  cmd_source
 
 end
 end CSL.Cmd

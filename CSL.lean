@@ -10,6 +10,8 @@ import CSL.CommandRead
 import CSL.CommandArithmetic
 import CSL.CommandSource
 import CSL.CommandRenaming
+import CSL.CommandReachable
+import CSL.CommandIsolation
 import CSL.CommandEntry
 import CSL.CommandOpacity
 import CSL.CommandClients

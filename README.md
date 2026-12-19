@@ -41,8 +41,8 @@ noncomputable def twiceAt {Loc : Type} [InfiniteLoc Loc] (port : Fin 1 → Loc) 
   let p := Value.loc (port 0)
   [cmd| **p := **p + **p]
 
-example {Loc : Type} [InfiniteLoc Loc] : Source (twiceAt (Loc := Loc)) :=
-  indirect_source
+example {Loc : Type} [InfiniteLoc Loc] : Source (twiceAt (Loc := Loc)) := by
+  cmd_source
 ```
 
 Only the entry cell is named. Its contents supply the second address,
@@ -56,7 +56,10 @@ arithmetic expression on arbitrary correlated inputs.
   itself expands to raw denotations. Literal values, including pairs,
   contain no addresses. Dynamic pointers can be obtained from cells or
   by allocating into a slot. An [empty interface](CSL/CommandEntry.lean)
-  cannot inspect or change a heap.
+  cannot inspect or change a heap. The `cmd_source` tactic builds
+  the ordinary constructor proof. Failure of the tactic alone proves
+  nothing about expressibility. A library's `Source.reindex` proof
+  can connect its ports to a larger client without inspecting addresses.
 * `Cmd.Program` and `Cmd.ReadOnly` suffice to prove locality. Their
   unrestricted literal families can encode [lookup tables](CSL/CommandOpacity.lean).
   A source construction gives these proofs for every instantiation.
@@ -83,6 +86,18 @@ suffices to prevent a common product with some backgrounds.
 use a unit embedding for proofs. No command has a hidden return register.
 This language has its own storage costs. Introducing extra cells can
 change allocation behavior.
+
+For [read-only expressions](CSL/CommandReachable.lean), the usable
+addresses are exactly the entries followed by zero or more loads of a
+pointer. The last address can be dangling. The command language can
+copy and compare whole pairs but has no projection on runtime pairs.
+
+When does framing preserve the whole outcome **even on a fault** for
+all source commands? For disjoint heaps and a fixed policy the
+[criterion](CSL/CommandIsolation.lean) is that no usable address is
+owned by the frame. The local run uses the policy transformed by the
+frame throughout. Freeing an address in the frame witnesses necessity.
+Ordinary framing of a safe command does not require this condition.
 
 [Comparing choices](CSL/CommandMatch.lean) proves all four cases of
 two independent choices. For a question cell that may contain either bit,

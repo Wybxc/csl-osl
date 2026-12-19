@@ -1,5 +1,4 @@
-import CSL.CommandSource
-import CSL.CommandRead
+import CSL.CommandReachable
 
 /-! With no declared input addresses there is no way to take a first
 step into the heap. This includes allocating into an existing slot. -/
@@ -19,34 +18,13 @@ private theorem inaccessible {x : Expr Loc} {h : Heap Loc}
 
 theorem Operand.closed (g : Operand e) (ι : Fin 0 → Loc) (h f : Heap Loc) :
     e ι h = e ι f ∧ ∀ p, e ι h ≠ some (.loc p) := by
-  induction g generalizing h f with
-  | lit t => exact ⟨rfl,by intro p; cases t <;> simp [val]⟩
-  | port i => exact Fin.elim0 i
-  | load _ ih =>
-    have u := (inaccessible (ih h f).2).1
-    have v := (inaccessible (ih f h).2).1
-    exact ⟨u.trans v.symm,by simp [u]⟩
-  | equal _ _ l r =>
-    refine ⟨by simp only [Cmd.equal,(l h f).1,(r h f).1],?_⟩
-    intro p m
-    obtain ⟨_,_,_,_,b⟩ := equal_iff.mp m
-    contradiction
-  | arith _ _ _ l r =>
-    refine ⟨by simp only [Cmd.arith,(l h f).1,(r h f).1],?_⟩
-    intro p m
-    obtain ⟨_,_,_,_,b⟩ := arith_iff.mp m
-    contradiction
-  | less _ _ l r =>
-    refine ⟨by simp only [Cmd.less,(l h f).1,(r h f).1],?_⟩
-    intro p m
-    obtain ⟨_,_,_,_,b⟩ := less_iff.mp m
-    contradiction
-  | select _ _ _ i l r =>
-    refine ⟨by simp only [Cmd.select,(i h f).1,(l h f).1,(r h f).1],?_⟩
-    intro p m
-    rcases select_iff.mp m with ⟨_,u⟩|⟨_,u⟩
-    · exact (l h f).2 p u
-    · exact (r h f).2 p u
+  have no (p : Loc) : ¬ Reachable ι h p := by
+    intro r
+    induction r with
+    | port i => exact Fin.elim0 i
+    | load _ _ ih => exact ih
+  have u := g.agree (ι := ι) (h := h) (g := f) (fun p r => (no p r).elim)
+  exact ⟨u,fun p v => no p (reachable_iff.mpr ⟨e,g,v⟩)⟩
 
 theorem Operand.no_slot (g : Operand e) (ι : Fin 0 → Loc) (h : Heap Loc) :
     slot (e ι) h = none := (inaccessible (g.closed ι h h).2).2

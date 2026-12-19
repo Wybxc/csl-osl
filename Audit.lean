@@ -1082,3 +1082,16 @@ run_cmd do
 #print axioms CSL.Cmd.double_not_four
 #print axioms CSL.Cmd.address_add_fault
 #print axioms CSL.Cmd.bad_destination
+
+#print axioms CSL.Cmd.Operand.reindex
+#print axioms CSL.Cmd.Source.reindex
+#print axioms CSL.Cmd.retry_link
+#print axioms CSL.Cmd.Operand.origin
+#print axioms CSL.Cmd.constant_iff
+#print axioms CSL.Cmd.reachable_iff
+#print axioms CSL.Cmd.Operand.agree
+#print axioms CSL.Cmd.Reachable.put
+#print axioms CSL.Cmd.Reachable.alloc
+#print axioms CSL.Cmd.root_only
+#print axioms CSL.Cmd.Source.frame_all
+#print axioms CSL.Cmd.frame_all_iff

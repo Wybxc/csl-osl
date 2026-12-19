@@ -22,8 +22,8 @@ theorem double_in_place (p : Value Loc) (i : Int) :
   simpa only [hsep_emp] using t
 
 theorem double_source :
-    Source (fun ι : Fin 1 → Loc => let p := Value.loc (ι 0); [cmd| *p := *p + *p]) :=
-  .store (.port 0) (.arith _ (.load (.port 0)) (.load (.port 0)))
+    Source (fun ι : Fin 1 → Loc => let p := Value.loc (ι 0); [cmd| *p := *p + *p]) := by
+  cmd_source
 
 /-- The destination and both operands follow the same pointer.
 Only p is an entry point. Its contents q are a logical parameter. -/
@@ -44,8 +44,8 @@ theorem indirect_double (p q : Value Loc) (i : Int) :
   simp only [store,slot,load_cell k,val]
 
 theorem indirect_source :
-    Source (fun ι : Fin 1 → Loc => let p := Value.loc (ι 0); [cmd| **p := **p + **p]) :=
-  .store (.load (.port 0)) (.arith _ (.load (.load (.port 0))) (.load (.load (.port 0))))
+    Source (fun ι : Fin 1 → Loc => let p := Value.loc (ι 0); [cmd| **p := **p + **p]) := by
+  cmd_source
 
 private theorem inputs {p q r z x y : Value Loc} {h : Heap Loc}
     (m : cells r p q z x y h) :
@@ -75,9 +75,8 @@ theorem arithmetic_source :
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
       let r := Value.loc (ι 2)
-      [cmd| *r := (*p + *q) * (*p - *q)]) :=
-  .store (.port 2) (.arith _ (.arith _ (.load (.port 0)) (.load (.port 1)))
-    (.arith _ (.load (.port 0)) (.load (.port 1))))
+      [cmd| *r := (*p + *q) * (*p - *q)]) := by
+  cmd_source
 
 /-- When *p = q, the two paths to the integer require one copy of q. -/
 theorem aliased_sum (p q r z : Value Loc) (j : Int) :
@@ -93,8 +92,8 @@ theorem indirect_sum_source :
       let p := Value.loc (ι 0)
       let q := Value.loc (ι 1)
       let r := Value.loc (ι 2)
-      [cmd| *r := **p + *q]) :=
-  .store (.port 2) (.arith _ (.load (.load (.port 0))) (.load (.port 1)))
+      [cmd| *r := **p + *q]) := by
+  cmd_source
 
 /-- An additional pointee is needed only when the two access paths
 lead to different cells. -/
@@ -136,9 +135,8 @@ theorem optional_read (p q : Value Loc) (v : Value Loc) :
 theorem optional_source :
     Source (fun ι : Fin 1 → Loc =>
       let p := Value.loc (ι 0)
-      [cmd| *p := (if: *p == #() then 0 else **p)]) :=
-  .store (.port 0) (.select (.equal (.load (.port 0)) (.lit .unit))
-    (.lit (.int 0)) (.load (.load (.port 0))))
+      [cmd| *p := (if: *p == #() then 0 else **p)]) := by
+  cmd_source
 
 /-- The corresponding command-level if is the same command, even at
 a group where one arm has no input. -/
