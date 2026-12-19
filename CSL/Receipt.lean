@@ -64,11 +64,16 @@ variable {k : Comp Loc}
 theorem Service.submitProg (h : Service k) (j : Loc) : Prog (submit k j) :=
   .input fun _ => .seq h.program (.input fun _ => Raw.Expr.program _)
 
-theorem Service.framed (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
+private theorem framed_offer {n : Nat} (prog : Prog k)
+    (offer : Triple (AtRow (request n,Heap.emp)) k (replies emp)) (j : Loc) (old : Value Loc) :
     Triple (AtRow (before j old n)) k (replies (pt (Value.loc j) old)) := by
   rw [← resource_replies,pt_loc]
-  exact ((h.offer n).frame h.program (· = Heap.cell j old)).strengthen
+  exact (offer.frame prog (· = Heap.cell j old)).strengthen
     (attach_empty (request n) (Heap.cell j old))
+
+theorem Service.framed (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
+    Triple (AtRow (before j old n)) k (replies (pt (Value.loc j) old)) :=
+  framed_offer h.program (h.offer n) j old
 
 theorem record_one (j : Loc) (old : Value Loc) (n : Nat) (b : Bool) :
     Triple (Upper (Atom (reports (pt (Value.loc j) old) b))) (record j (request n)) (AtRow (after j n b)) := by
@@ -88,14 +93,20 @@ theorem record_one (j : Loc) (old : Value Loc) (n : Nat) (b : Bool) :
   rw [atom_cell,atom_cell] at t
   exact t.eachOut rfl
 
-/-- Client proof using only the public service contract. -/
-theorem Service.client (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
+/-- A client for a fixed request needs the offer only at that request. -/
+theorem client_at {n : Nat} (prog : Prog k)
+    (offer : Triple (AtRow (request n,Heap.emp)) k (replies emp)) (j : Loc) (old : Value Loc) :
     Triple (AtRow (before j old n)) (submit k j) (logged j n) := by
   unfold submit before
   apply Triple.dispatch
-  apply (h.framed j old n).bind
+  apply (framed_offer prog offer j old).bind
   unfold logged; rw [← plus_rows]
   exact (record_one j old n true).plus (record_one j old n false)
+
+/-- Client proof using only the public service contract. -/
+theorem Service.client (h : Service k) (j : Loc) (old : Value Loc) (n : Nat) :
+    Triple (AtRow (before j old n)) (submit k j) (logged j n) :=
+  client_at h.program (h.offer n) j old
 
 /-- Any heap group can remain in the caller's hands. The observable receipt
 number has already been replaced by the saved request number. -/

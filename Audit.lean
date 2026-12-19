@@ -234,3 +234,20 @@ run_cmd do
 #print axioms CSL.Counter.all_balances
 #print axioms CSL.Counter.no_depth_for_balances
 #print axioms CSL.Counter.no_common_support
+
+#print axioms CSL.select_iff
+#print axioms CSL.bind_select_iff
+#print axioms CSL.Receipt.client_at
+#print axioms CSL.Receipt.pace_full
+#print axioms CSL.Receipt.pace_finite
+#print axioms CSL.Receipt.Service.delayed_iff
+#print axioms CSL.Receipt.Service.finite_numbers
+#print axioms CSL.Receipt.Service.finite_slice
+#print axioms CSL.Receipt.Service.paced_client
+#print axioms CSL.Receipt.Service.full_client
+#print axioms CSL.Receipt.lagged_service
+#print axioms CSL.Receipt.lagged_only_yes
+#print axioms CSL.Receipt.lagged_deadline
+#print axioms CSL.Receipt.no_uniform_depth
+#print axioms CSL.Receipt.buffered_one
+#print axioms CSL.Receipt.buffered_one_client

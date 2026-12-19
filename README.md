@@ -122,12 +122,22 @@ establish existence. Computing a bound remains a separate question.
 | Question | Proofs and counterexamples |
 | --- | --- |
 | Can a ledger use different receipt services? | [Lexical client and contract](CSL/Receipt.lean), [implementations](CSL/ReceiptCases.lean) |
+| Can a bounded wait preserve both ledger decisions? | [Exact filtering](CSL/Gate.lean), [one bound before framing](CSL/Pacing.lean), [sharp cutoffs](CSL/PacingCases.lean) |
 | Which decision sets survive numbering collisions? | [Numbering](CSL/Numbering.lean), [partial keys and copying](CSL/NumberingCases.lean) |
 | How does unbounded external input differ from internal choice? | [Polling contracts](CSL/Queue.lean), [exact bounds](CSL/QueueCases.lean) |
 | Can one-call contracts determine retry progress? | [Two attempts, a surface loop and the ledger](CSL/Retry.lean), [grouping iterations](CSL/Loop.lean) |
 | When can a disabled lane lack a ledger? | [Filters](CSL/GateCases.lean), [relay](CSL/Relay.lean), [two stacks](CSL/RelayCases.lean) |
 | What does a retained pointer reveal after release? | [Lifetime](CSL/Lifecycle.lean), [common and independent frames](CSL/FrameCases.lean) |
 | Can identical one-call theories fail to support replacement? | [Intermediate assertions](CSL/Cut.lean), [reuse test](CSL/Requery.lean), [policy pairs](CSL/PolicyPairs.lean) |
+
+In [the ledger with a delay](CSL/Pacing.lean), the client uses a receipt
+number as a local countdown before recording the decision against the
+original request. For each public implementation and fixed request,
+one finite outer depth retains both decisions for all ledger addresses,
+old contents and disjoint backgrounds. The depth need not be uniform
+across implementations or requests. The [examples](CSL/PacingCases.lean)
+include an unbounded number source where one test suffices, and a
+service where a short wait preserves progress but loses every rejection.
 
 In [the retry client](CSL/Retry.lean), the first call receives unit and
 a retry receives false. Each normal answer is Boolean and restores the
