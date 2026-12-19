@@ -194,7 +194,8 @@ theorem marked_both {s : Group (Heap Loc)}
 
 /-- The right-hand condition concerns precisely the actual installed
 prefix, before projecting away the allocation and the caller cells. -/
-theorem audited_prefix_iff (d : Loc) (old : Value Loc) (made : Program c)
+theorem audit_prefix_for {L : HCtx Loc} (accept : recorded (.loc q) ⊢ᶜ L)
+    (d : Loc) (old : Value Loc) (made : Program c)
     (check : Triple P c (Upper (Atom (releasable (.loc q) (.loc r))))) :
     let x := Value.loc q
     let y := Value.loc r
@@ -202,13 +203,14 @@ theorem audited_prefix_iff (d : Loc) (old : Value Loc) (made : Program c)
     let I := Resource (pt z old) P
     let approved := fun h => ∃ w, hsep (pt x (.bool true)) (pt y w) h
     let rejected := pt x (.bool false)
-    let out := fun b => Resource (pt z (.bool b)) (recorded x)
+    let out := fun b => Resource (pt z (.bool b)) L
     Triple I (auditedLog x y z c) (Plus (out true) (out false)) ↔
       Triple I ([cmd| *z := alloc(#())] ;; c)
         (Resource (statusSlot d) (Plus (Upper (Atom approved)) (Upper (Atom rejected)))) := by
   intro x y z I approved rejected out
   let W := statusSlot d
   have yes : Triple (Resource W (Upper (Atom approved))) (keepDecision x y z) (out true) := by
+    apply Triple.weaken _ (resource_mono accept)
     apply keep_decision
     · exact fun _ m => upper_atom.mpr fun _ i => .inr (upper_atom.mp m i)
     · intro s m
@@ -217,6 +219,7 @@ theorem audited_prefix_iff (d : Loc) (old : Value Loc) (made : Program c)
       obtain ⟨_,b⟩ := upper_atom.mp m i
       exact load_cell b
   have no : Triple (Resource W (Upper (Atom rejected))) (keepDecision x y z) (out false) := by
+    apply Triple.weaken _ (resource_mono accept)
     apply keep_decision
     · exact fun _ m => upper_atom.mpr fun _ i => .inl (upper_atom.mp m i)
     · exact fun _ m => upper_atom.mpr fun _ i => load_one (upper_atom.mp m i)
@@ -233,6 +236,21 @@ theorem audited_prefix_iff (d : Loc) (old : Value Loc) (made : Program c)
   rcases p with neg|pos
   · exact .inr ⟨g,f,cut,e,neg,v⟩
   · exact .inl ⟨g,f,cut,e,pos,v⟩
+
+
+theorem audited_prefix_iff (d : Loc) (old : Value Loc) (made : Program c)
+    (check : Triple P c (Upper (Atom (releasable (.loc q) (.loc r))))) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let z := Value.loc d
+    let I := Resource (pt z old) P
+    let approved := fun h => ∃ w, hsep (pt x (.bool true)) (pt y w) h
+    let rejected := pt x (.bool false)
+    let out := fun b => Resource (pt z (.bool b)) (recorded x)
+    Triple I (auditedLog x y z c) (Plus (out true) (out false)) ↔
+      Triple I ([cmd| *z := alloc(#())] ;; c)
+        (Resource (statusSlot d) (Plus (Upper (Atom approved)) (Upper (Atom rejected)))) :=
+  audit_prefix_for (fun _ m => m) d old made check
 
 end
 end CSL.Cmd.Settlement

@@ -1727,3 +1727,24 @@ run_cmd do
 #print axioms CSL.Cmd.Settlement.coverage_both_iff
 #print axioms CSL.Cmd.Settlement.direct_no_pair
 #print axioms CSL.Cmd.Settlement.reviewed_not_product
+
+#print axioms CSL.Cmd.Embedding.omit_key
+#print axioms CSL.Cmd.Embedding.fresh_input
+#print axioms CSL.Cmd.Source.test_away
+#print axioms CSL.Cmd.Settlement.audit_prefix_for
+#print axioms CSL.Cmd.Settlement.recorded_one
+#print axioms CSL.Cmd.Settlement.audit_both_for
+#print axioms CSL.Cmd.Settlement.audit_fixed_for
+#print axioms CSL.Cmd.Settlement.approve_from_audit
+#print axioms CSL.Cmd.Settlement.veto_inputs
+#print axioms CSL.Cmd.Settlement.veto_test_iff
+#print axioms CSL.Cmd.Settlement.veto_same
+#print axioms CSL.Cmd.Settlement.veto_link_iff
+#print axioms CSL.Cmd.Settlement.redact_source
+#print axioms CSL.Cmd.Settlement.redact_contract
+#print axioms CSL.Cmd.Settlement.redact_visible
+#print axioms CSL.Cmd.Settlement.checking_source
+#print axioms CSL.Cmd.Settlement.checking_boundary
+#print axioms CSL.Cmd.Settlement.byLedger_source
+#print axioms CSL.Cmd.Settlement.byLedger_batch
+#print axioms CSL.Cmd.Settlement.pooled_audit

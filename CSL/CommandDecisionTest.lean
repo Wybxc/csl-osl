@@ -19,22 +19,36 @@ private theorem read_back {s : Embedding Loc} {g : Heap Loc} {b : Bool}
     rw [w,Option.map_some] at e
     exact congrArg some ((s.value_eq v (.bool b)).mp (Option.some.inj e).symm)
 
-/-- A deployment that exhibits both marks also passes the previous
-memory test. Use its own success to justify forgetting the mark. -/
-private theorem pass_size {c : Cmd Loc}
+/-- No address or value of the remaining cell needs to be known. -/
+theorem recorded_one (x : Value Loc) :
+    recorded x ⊢ᶜ Upper (Atom (fun h => ∃ p v, pt p v h)) := by
+  intro u m
+  apply upper_atom.mpr
+  intro h i
+  rcases upper_atom.mp m.1 i with j|⟨_,j⟩ <;> exact ⟨_,_,j⟩
+
+private theorem reset_size {B : HCtx Loc}
+    (one : B ⊢ᶜ Upper (Atom (fun h => ∃ p v, pt p v h))) (d : Loc) (b : Bool) :
+    let z := Value.loc d
+    Triple (Resource (pt z (.bool b)) B) [cmd| *z := #()] (Upper (Atom twoCells)) := by
+  intro z
+  apply (reset_slot z (.bool b) .unit B).weaken
+  rintro _ ⟨_,m,cover,_⟩
+  apply upper_atom.mpr
+  intro h i
+  obtain ⟨l,f,cut,e,j,n⟩ := cover h i
+  obtain ⟨p,w,c⟩ := upper_atom.mp (one m) j
+  exact ⟨p,w,z,.unit,l,f,cut,e,c,n⟩
+
+/-- Erasing the mark preserves the two-cell test. -/
+private theorem pass_size {c : Cmd Loc} {B : HCtx Loc}
+    (one : B ⊢ᶜ Upper (Atom (fun h => ∃ p v, pt p v h)))
     (test : Triple P (auditedLog (.loc q) (.loc r) (.loc d) c)
-      (Plus (Resource (pt (.loc d) (.bool true)) (recorded (.loc q)))
-        (Resource (pt (.loc d) (.bool false)) (recorded (.loc q))))) :
+      (Plus (Resource (pt (.loc d) (.bool true)) B)
+        (Resource (pt (.loc d) (.bool false)) B))) :
     Triple P (managedLog (.loc q) (.loc r) (.loc d) c) (Upper (Atom twoCells)) := by
-  let z := Value.loc d
-  let x := Value.loc q
-  have reset (b : Bool) : Triple (Resource (pt z (.bool b)) (recorded x))
-      [cmd| *z := #()] (Upper (Atom twoCells)) := by
-    have t := reset_slot z (.bool b) .unit (recorded x)
-    rw [recorded_with] at t
-    exact t.weaken (evidence_two _ _)
   apply forget_decision test
-  apply ((reset true).plus (reset false)).weaken
+  apply ((reset_size one d true).plus (reset_size one d false)).weaken
   intro u m
   exact upper_atom.mpr fun _ j => (upper_atom.mp (plus_upper_iff.mp m).1 j).elim id id
 
@@ -75,7 +89,9 @@ private theorem recover_marks (src : Source lib) (ι : Fin n → Loc)
 /-- Exact acceptance contract for the marked client. No assumption
 of individual termination, two branches per input, or independence
 between a mark and a retry is required. -/
-theorem audited_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
+theorem audit_both_for {B : HCtx Loc} (accept : recorded (.loc q) ⊢ᶜ B)
+    (one : B ⊢ᶜ Upper (Atom (fun h => ∃ p v, pt p v h)))
+    (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     (room : P ⊢ᶜ Upper (Atom (fun h =>
       ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h))) (old : Value Loc) :
     let x := Value.loc q
@@ -83,15 +99,15 @@ theorem audited_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     let z := Value.loc d
     let yes := fun h => ∃ w, hsep (pt x (.bool true)) (pt y w) h
     let no := pt x (.bool false)
-    let out := fun b => Resource (pt z (.bool b)) (recorded x)
+    let out := fun b => Resource (pt z (.bool b)) B
     Triple (Resource (pt z old) P) (auditedLog x y z (lib ι)) (Plus (out true) (out false)) ↔
       Triple P (lib ι) (Plus (Upper (Atom yes)) (Upper (Atom no))) := by
   intro x y z yes no out
   have pc := src.program ι
   constructor
   · intro test
-    have layout := managed_required qr src ι room (pass_size test)
-    have used := (audited_prefix_iff d old pc layout).mp test
+    have layout := managed_required qr src ι room (pass_size one test)
+    have used := (audit_prefix_for accept d old pc layout).mp test
     have marks := recover_marks src ι room used
     apply (layout.both marks).weaken
     rintro u ⟨shape,bits⟩
@@ -111,9 +127,22 @@ theorem audited_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
       apply Triple.weaken check
       intro u m
       exact upper_atom.mpr fun _ i => (upper_atom.mp (plus_upper_iff.mp m).1 i).symm
-    exact (audited_prefix_iff d old pc layout).mpr
+    exact (audit_prefix_for accept d old pc layout).mpr
       ((open_status d old _).bind (frame check pc _))
 
+
+theorem audited_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
+    (room : P ⊢ᶜ Upper (Atom (fun h =>
+      ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h))) (old : Value Loc) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let z := Value.loc d
+    let yes := fun h => ∃ w, hsep (pt x (.bool true)) (pt y w) h
+    let no := pt x (.bool false)
+    let out := fun b => Resource (pt z (.bool b)) (recorded x)
+    Triple (Resource (pt z old) P) (auditedLog x y z (lib ι)) (Plus (out true) (out false)) ↔
+      Triple P (lib ι) (Plus (Upper (Atom yes)) (Upper (Atom no))) :=
+  audit_both_for (fun _ m => m) (recorded_one _) qr src ι room old
 
 /-- A single class of requests can prescribe a decision. The input
 can be a joint assertion, not necessarily a singleton or an upper
@@ -133,10 +162,10 @@ theorem audited_fixed (d : Loc) (old : Value Loc) (b : Bool) {c : Cmd Loc}
 /-- No actual decision of the opposite kind can be hidden by the
 log. On the covered footprint the suffix must return, for each
 particular allocator that brought execution there. -/
-private theorem required_bit {b : Bool} {c : Cmd Loc}
+private theorem required_bit {B : HCtx Loc} {b : Bool} {c : Cmd Loc}
     (cover : Triple P c (Upper (Atom (hsep (releasable (.loc q) (.loc r)) (statusSlot d)))))
     (whole : Triple P (c ;; keepDecision (.loc q) (.loc r) (.loc d))
-      (Resource (pt (.loc d) (.bool b)) (recorded (.loc q)))) :
+      (Resource (pt (.loc d) (.bool b)) B)) :
     Triple P c (Upper (Atom (fun g => g.get q = some (.bool b)))) := by
   let A := fun g => hsep (releasable (.loc q) (.loc r)) (statusSlot d) g
   have reflect : Triple P c (Upper (Atom (fun g => A g → g.get q = some (.bool b)))) := by
@@ -162,7 +191,9 @@ private theorem required_bit {b : Bool} {c : Cmd Loc}
 
 /-- The exact business contract for a single expected decision.
 As for the dual test, progress belongs to the entire input class. -/
-theorem audited_fixed_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
+theorem audit_fixed_for {B : HCtx Loc} (accept : recorded (.loc q) ⊢ᶜ B)
+    (one : B ⊢ᶜ Upper (Atom (fun h => ∃ p v, pt p v h)))
+    (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     (room : P ⊢ᶜ Upper (Atom (fun h =>
       ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h)))
     (old : Value Loc) (b : Bool) :
@@ -170,14 +201,12 @@ theorem audited_fixed_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     let y := Value.loc r
     let z := Value.loc d
     Triple (Resource (pt z old) P) (auditedLog x y z (lib ι))
-      (Resource (pt z (.bool b)) (recorded x)) ↔
+      (Resource (pt z (.bool b)) B) ↔
       Triple P (lib ι) (Upper (Atom (fun h => releasable x y h ∧ h.get q = some (.bool b)))) := by
   intro x y z
-  refine ⟨fun test => ?_,audited_fixed d old b (src.program ι)⟩
-  have reset := reset_slot z (.bool b) .unit (recorded x)
-  rw [recorded_with] at reset
-  have layout := managed_required qr src ι room
-    (forget_decision test (reset.weaken (evidence_two _ _)))
+  refine ⟨fun test => ?_,fun check =>
+    (audited_fixed d old b (src.program ι) check).weaken (resource_mono accept)⟩
+  have layout := managed_required qr src ι room (forget_decision test (reset_size one d b))
   have cover := (open_status d old _).bind (frame layout (src.program ι) (statusSlot d))
   rw [resource_upper_atom] at cover
   unfold auditedLog at test
@@ -197,6 +226,19 @@ theorem audited_fixed_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
     exact ⟨f,adm,cut,s,funext (fun j => fix _ (ports j)),place,fun _ => read_back (fix _ qx)⟩
   apply (layout.both flag).weaken
   exact fun _ m => upper_atom.mpr fun _ i => ⟨upper_atom.mp m.1 i,upper_atom.mp m.2 i⟩
+
+
+theorem audited_fixed_iff (qr : q ≠ r) (src : Source lib) (ι : Fin n → Loc)
+    (room : P ⊢ᶜ Upper (Atom (fun h =>
+      ∃ xs, q ∈ xs ∧ r ∈ xs ∧ (∀ i, ι i ∈ xs) ∧ d ∉ xs ∧ within xs h)))
+    (old : Value Loc) (b : Bool) :
+    let x := Value.loc q
+    let y := Value.loc r
+    let z := Value.loc d
+    Triple (Resource (pt z old) P) (auditedLog x y z (lib ι))
+      (Resource (pt z (.bool b)) (recorded x)) ↔
+      Triple P (lib ι) (Upper (Atom (fun h => releasable x y h ∧ h.get q = some (.bool b)))) :=
+  audit_fixed_for (fun _ m => m) (recorded_one _) qr src ι room old b
 
 end
 end CSL.Cmd.Settlement

@@ -927,6 +927,34 @@ use only the two final cells. Direct review need not share even one
 state. A veto can leave additional states on denials. The decision
 cell is modified, so the product is a property of the result.
 
+### Can two installed tests certify a veto library?
+
+Reserve one root outside the library ports and distinct from the header
+and ledger. Run the logger with the candidate as its reviewer.
+
+| Upper input alongside the root | Required marks in the result |
+| --- | --- |
+| Approval with a ledger of any content | Both approval and denial |
+| Denial with just the header | Denial only |
+
+Check safety and progress, and require exactly one other cell at each
+exit. Its address and value need no inspection. These are [two
+contracts](CSL/CommandVetoTest.lean) over all allowed groups and
+policies. The same root works even when its address occurs in the
+ledger. [Rename the entire group](CSL/CommandPrivateInput.lean) by
+an injection fixing the ports to reserve the root. The input allows
+the moved ledgers and the local result reflects back.
+
+Passing is [equivalent to substitution](CSL/CommandVetoLink.lean) for
+the reference veto after any reviewer satisfying the decision layout,
+inside this audit, before any suffix. The deployment can use another
+root. A provider may erase the ledger value, which a different caller
+could see. [Accessing the test root](CSL/CommandVetoBoundary.lean)
+can mask a fault if the root is a library port or a test insists the
+ledger hold that pointer. Even a [single exact batch of all
+ledgers](CSL/CommandVetoBatch.lean) can miss a deterministic split
+that never offers both decisions to an individual approval.
+
 ## Historical model and supporting proofs
 
 The sections below describe the earlier value-returning interface.
