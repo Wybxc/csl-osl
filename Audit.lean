@@ -449,3 +449,15 @@ run_cmd do
 #print axioms CSL.Relay.active_frame
 #print axioms CSL.Relay.result_clear
 #print axioms CSL.Relay.signal_iff
+
+#print axioms CSL.HeapLang.fromInput_then
+#print axioms CSL.Triple.row_in_result
+#print axioms CSL.HeapLang.split_discard_at
+#print axioms CSL.HeapLang.split_discard
+#print axioms CSL.HeapLang.lift_avoiding
+#print axioms CSL.HeapLang.progress_without_heap
+#print axioms CSL.Relay.signal_split
+#print axioms CSL.HeapLang.no_global_slot
+#print axioms CSL.HeapLang.free_all_iff
+#print axioms CSL.HeapLang.common_hole_iff
+#print axioms CSL.HeapLang.per_row_hole

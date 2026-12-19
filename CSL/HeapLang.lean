@@ -149,6 +149,23 @@ def whileDo (test body : Expr Loc) : Expr Loc :=
 
 theorem thenDo_run (e f : Expr Loc) : (thenDo e f).run = e.run ;; f.run := rfl
 
+/-- A sequence reuses the lexical argument even when the first expression
+returns a different value. The intermediate return of x is a proof cut. -/
+theorem fromInput_then (k e : Var → Expr Loc) :
+    fromInput (fun x => thenDo (k x) (e x)) =
+      fromInput (fun x => thenDo (k x) (var x)) ;; fromInput e := by
+  funext ⟨w,f⟩
+  let first := (k ⟨0⟩).eval 1 (fun _ => w)
+  let body := (e ⟨0⟩).eval 1 (fun _ => w)
+  have saved : constVal w ;; fromInput e = body.run := by
+    funext x
+    change (pure (w,x.2) >>= fromInput e) = _
+    rw [pure_bind]
+    exact body.closed w x.1 x.2
+  change (first.run ;; body.run) (w,f) =
+    (first.run ;; constVal w ;; fromInput e) (w,f)
+  rw [seq_assoc,saved]
+
 theorem choose_run (e f : Expr Loc) : (choose e f).run = either e.run f.run := by
   unfold choose either
   apply congrArg choice

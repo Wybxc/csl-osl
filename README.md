@@ -281,6 +281,16 @@ leaked cell to this address. The [proof](CSL/Vacancy.lean) handles
 arbitrary finite payloads, including stored pointers. Giving the library
 the signal address invalidates the test.
 
+More generally, [split the client contract](CSL/Discard.lean) into the
+empty-heap wait contract and the original client with the wait removed.
+The continuation needs only a construction proof. Take one admissible
+input group. For each allowed result group and each row of the selected
+input, some location must be vacant in that row and throughout the
+result group. The location can depend on both. This gives an equivalence
+even for a [batch releasing every singleton](CSL/DiscardCases.lean)
+where no single location is free across the inputs. Moving the
+existential inside the output atom would let a leaking allocation pass.
+
 For the [filter contract](CSL/FilterTests.lean), test each passing row
 alone and paired with each rejected row. These ordinary triples suffice
 for arbitrary whole-slice postconditions. Two distinct possible passing
