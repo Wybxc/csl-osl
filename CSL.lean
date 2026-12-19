@@ -15,6 +15,9 @@ import CSL.CommandIsolation
 import CSL.CommandEntry
 import CSL.CommandOpacity
 import CSL.CommandClients
+import CSL.CommandReuse
+import CSL.CommandSlot
+import CSL.CommandSlotCases
 import CSL.HeapSyntax
 import CSL.Judgment
 import CSL.Control

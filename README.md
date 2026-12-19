@@ -99,10 +99,40 @@ owned by the frame. The local run uses the policy transformed by the
 frame throughout. Freeing an address in the frame witnesses necessity.
 Ordinary framing of a safe command does not require this condition.
 
+### A one-slot client
+
+Can an allocator affect a Boolean after all scratch cells are freed?
+The [reuse test](CSL/CommandReuse.lean) starts with a single unit cell.
+Its first allocation and release leave a pointer in the slot. The next
+allocation saves that pointer in the temporary cell.
+
+```text
+*p := alloc(unit)
+free(*p)
+*p := alloc(*p)
+if *p == **p then { free(*p); *p := true }
+             else { free(*p); *p := false }
+```
+
+One fixed policy can reuse the address in exactly one of two background
+heaps. No nonempty product with those backgrounds survives, even though
+every source command satisfies the fault-preserving criterion there.
+
+A [library rule](CSL/CommandSlot.lean) uses two ordinary specifications.
+A call on the slot alone must return just the slot, at every old value.
+On the client's group it must leave a common value there. Given ownership
+of the slot, these contracts recover a full product for any functional
+postcondition. For a specified literal answer, a
+single assignment can replace the call before any suffix. [Clients and counterexamples](CSL/CommandSlotCases.lean)
+cover live records, a lost allocation, and an auxiliary postcondition
+that admits strictly nested groups.
+
+### Other heap clients
+
 [Comparing choices](CSL/CommandMatch.lean) proves all four cases of
 two independent choices. For a question cell that may contain either bit,
 at least one match is reachable. Keep the same background group across
-branches: allowing two witnesses in the intermediate assertion also admits
+branches. Allowing two witnesses in the intermediate assertion also admits
 the two mismatches alone. The file proves both the weaker contract's
 limitation and a branch-by-branch rule that preserves the common witness.
 

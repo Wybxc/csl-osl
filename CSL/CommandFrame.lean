@@ -1,6 +1,7 @@
 import CSL.CommandLocal
 import CSL.Bind
 import CSL.Fiber
+import CSL.Blind
 
 /-! Resource action and independent separation on heap groups.
 The unit bridge is used only to transport existing frame proofs.
@@ -223,6 +224,20 @@ theorem independent (t : Triple P c Q) (hc : Program c) (tight : Tight Q) (R : H
     obtain ⟨w,rfl,g⟩ := unroll b
     exact congrArg rows (tight h g (fun p a => (l (x := (.unit,p)) ⟨rfl,a⟩).2))
   simpa only [sep_rows] using on_heaps ((lift_triple.mp t).independent hc.prog u R)
+
+/-- Policy equality is needed only on actual local inputs. This is a
+proof rule for the existing command model and permits arbitrary Q. -/
+theorem independent_on (t : Triple P c Q) (hc : Program c)
+    (same : ∀ ⦃s⦄, P s → ∀ ⦃h⦄, s.has h → ∀ a b, c h a = c h b)
+    (R : HCtx Loc) : Triple (Sep P R) c (Sep Q R) := by
+  have u : ∀ ⦃s⦄, CSL.Sep (UnitAtom emp) P s → ∀ ⦃x⦄, s.has x →
+      ∀ a b, lift c x a = lift c x b := by
+    intro s t x m a b
+    obtain ⟨r,rfl,q⟩ := unroll t
+    change (c x.2 a >>= fun h => pure (Value.unit,h)) =
+      (c x.2 b >>= fun h => pure (Value.unit,h))
+    rw [same q m.2 a b]
+  simpa only [sep_rows] using on_heaps ((lift_triple.mp t).independent_on hc.prog u R)
 
 theorem common (t : Triple P c Q) (hc : Program c)
     (shared : ∀ u, Q u → ∃ w, D w ∧ ∀ v, Q v → v ≤ u → w ≤ v) (R : HCtx Loc) :

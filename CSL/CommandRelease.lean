@@ -7,6 +7,17 @@ noncomputable section
 open Classical
 variable {Loc : Type} [InfiniteLoc Loc] {F : HProp Loc}
 
+/-- A singleton cannot be added at a non-address or an occupied
+address. Its proposed payload plays no role. -/
+theorem wand_pt_false (x v : Value Loc) (h : Heap Loc) :
+    wand (pt x v) (fun _ => False) h ↔ ∀ ⦃p⦄, x = .loc p → h.get p ≠ none := by
+  constructor
+  · rintro bad p rfl missing
+    apply bad (Heap.cell p v) _ (by simp)
+    exact ((Heap.emp_disj h).put missing (some v)).symm
+  · rintro k _ d ⟨p,rfl,rfl⟩
+    exact k rfl ((d p).resolve_right (by simp))
+
 /-- Exact disposal keeps exactly the possible remainders. -/
 theorem dispose (p w : Value Loc) (F : HProp Loc) :
     Triple (Atom (hsep (pt p w) F)) [cmd| free(p)]
@@ -22,20 +33,16 @@ theorem dispose (p w : Value Loc) (F : HProp Loc) :
       · rintro ⟨x,u,rfl⟩
         obtain ⟨g,d,t,rfl⟩ := (cell_split q).mp ((b x).mp u)
         simp only [Heap.put_put,Heap.put_same d]
-        refine ⟨t,fun bad => bad (Heap.cell q w) ?_ (by simp)⟩
-        intro j
-        by_cases h : j = q
-        · exact .inl (h.symm ▸ d)
-        · exact .inr (Heap.get_other Heap.emp _ h)
+        exact ⟨t,fun bad => (wand_pt_false _ _ _).mp bad rfl d⟩
       · rintro ⟨m,n⟩
         have d : f.get q = none := by
           apply Classical.byContradiction
           intro k
           apply n
-          intro g e u
-          simp only [pt_loc] at u
-          subst g
-          simpa [k] using e q
+          apply (wand_pt_false _ _ _).mpr
+          intro p e
+          cases Value.loc.inj e
+          exact k
         exact ⟨f.put q (some w),(b _).mpr ((cell_split q).mpr ⟨f,d,m,rfl⟩),
           by simp only [Heap.put_put,Heap.put_same d]⟩
   · rintro X ⟨r,_,b⟩
@@ -49,6 +56,26 @@ def probe (p : Value Loc) : Cmd Loc := [cmd| *p := alloc(#()) ;; free(*p)]
 theorem probe_program (p : Value Loc) : Program (probe p) :=
   .seq (.alloc (.val _) (.val _)) (.free (.load (.val _)))
 
+/-- The previous payload of the temporary cell does not matter.
+Releasing it keeps the dangling pointer in the slot. -/
+theorem free_temp {p b : Loc} {h : Heap Loc} {w : Value Loc} (ne : b ≠ p)
+    (fresh : h.get b = none) (a : Allocator Loc) (z) :
+    free (load (val (.loc p))) ((h.put b (some w)).put p (some (.loc b))) a z ↔
+      z = some (h.put p (some (.loc b))) := by
+  let g := (h.put b (some w)).put p (some (.loc b))
+  have loadB : load (val (.loc p)) g = some (.loc b) := Heap.get_put ..
+  have ok : g.get b = some w := (Heap.get_other _ _ ne).trans (Heap.get_put ..)
+  have e : g.put b none = h.put p (some (.loc b)) := by
+    apply Heap.ext; intro j
+    by_cases l : j = b
+    · subst j; rw [Heap.get_put,Heap.get_other _ _ ne,fresh]
+    rw [Heap.get_other _ _ l]
+    by_cases t : j = p
+    · subst j; exact (Heap.get_put ..).trans (Heap.get_put ..).symm
+    simp only [g,Heap.get_other _ _ t,Heap.get_other _ _ l]
+  change free _ g a z ↔ _
+  simp [free,slot,loadB,ok,e]
+
 theorem probe_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = some w)
     (a : Allocator Loc) (z) :
     probe (.loc p) h a z ↔ ∃ b, a.offers h b ∧ z = some (h.put p (some (.loc b))) := by
@@ -59,17 +86,7 @@ theorem probe_eval {p : Loc} {h : Heap Loc} {w : Value Loc} (old : h.get p = som
     have ne : b ≠ p := by
       rintro rfl
       exact (by simpa [old] using a.clear m)
-    have loadB : load (val (.loc p)) g = some (.loc b) := Heap.get_put ..
-    have ok : g.get b = some .unit := (Heap.get_other _ _ ne).trans (Heap.get_put ..)
-    have e : g.put b none = h.put p (some (.loc b)) := by
-      apply Heap.ext; intro j
-      by_cases l : j = b
-      · subst j; rw [Heap.get_put,Heap.get_other _ _ ne,a.clear m]
-      rw [Heap.get_other _ _ l]
-      by_cases t : j = p
-      · subst j; exact (Heap.get_put ..).trans (Heap.get_put ..).symm
-      simp only [g,Heap.get_other _ _ t,Heap.get_other _ _ l]
-    simp [free,slot,loadB,ok,e]
+    exact free_temp ne (a.clear m) a z
   rw [probe,seq,extend_apply,Outcome.bind_mem]
   simp only [alloc,val,slot_val p old]
   constructor
@@ -189,33 +206,26 @@ theorem sep_cell_image (p : Loc) (w : Value Loc) (T : Group (Heap Loc))
   · rintro ⟨_,u,_,rfl,rfl,m⟩
     exact ⟨u,m,rfl⟩
 
-/-- Even after disposal there need not be a nonempty common product.
-The stale pointer still identifies the empty-background column. -/
-theorem probe_no_common {p b : Loc} (pb : p ≠ b) (w : Value Loc) (Q : HCtx Loc) :
-    let x := Value.loc p
+/-- If the slot reports absence of the background cell on every exit,
+there is no nonempty local contribution common to the two backgrounds.
+This argument quantifies over all decompositions of visible heaps. -/
+theorem marker_no_common {p b : Loc} (pb : p ≠ b) (w mark : Value Loc)
+    (c : Cmd Loc) (a : Allocator Loc) (Q : HCtx Loc)
+    (report : ∀ l, l = Heap.emp ∨ l = Heap.cell b (.bool true) → ∀ g,
+      c ((Heap.cell p w).join l) a (some g) →
+      (g.get b = none ↔ g.get p = some mark)) :
     let T := (Group.one Heap.emp).union (Group.one (Heap.cell b (.bool true)))
-    ¬ Triple (Sep (Atom (pt x w)) (· = T)) (probe x) (Lower (Sep Q (· = T))) := by
-  intro x T t
+    ¬ Triple (Sep (Atom (pt (.loc p) w)) (· = T)) c (Lower (Sep Q (· = T))) := by
+  intro T t
   let f := Heap.cell b (.bool true)
-  let a := prefer (fun _ : Heap Loc => b)
   have input := sep_cell_image p w T (by
     rintro _ (rfl|rfl)
     · exact Heap.disj_emp _
     · exact cell_disjoint pb _ _)
   obtain ⟨s,e,v,sub,u,_,_,rfl,cross,full⟩ := t.run (fixed_sees a _) input
-  have identifies (g) (k : s.has g) : g.get b = none ↔ g.get p = some (.loc b) := by
-    obtain ⟨_,⟨l,_,rfl⟩,run⟩ := (fixed_exit e g).mp k
-    let h := (Heap.cell p w).join l
-    have old : h.get p = some w := by simp [h,Heap.join]
-    obtain ⟨d,m,n⟩ := (probe_eval old a _).mp run
-    cases Option.some.inj n
-    rw [Heap.get_other _ _ pb.symm,Heap.get_put]
-    constructor
-    · intro free
-      rw [(prefer_free (pick := fun _ => b) free d).mp m]
-    · intro same
-      cases Option.some.inj same
-      exact a.clear m
+  have identifies (g) (k : s.has g) : g.get b = none ↔ g.get p = some mark := by
+    obtain ⟨_,⟨l,m,rfl⟩,run⟩ := (fixed_exit e g).mp k
+    exact report l m g run
   obtain ⟨g,i⟩ := u.live
   have no := (cross g i f (.inr rfl) b).resolve_right (by simp [f])
   have left : s.has g := sub ((full g).mpr
@@ -224,6 +234,28 @@ theorem probe_no_common {p b : Loc} (pb : p ≠ b) (w : Value Loc) (Q : HCtx Loc
     ⟨g,f,cross g i _ (.inr rfl),rfl,i,.inr rfl⟩)
   have absurd := (identifies _ right).mpr (by simp [Heap.join,(identifies _ left).mp no])
   simp [f] at absurd
+
+/-- Even after disposal there need not be a nonempty common product.
+The stale pointer still identifies the empty-background column. -/
+theorem probe_no_common {p b : Loc} (pb : p ≠ b) (w : Value Loc) (Q : HCtx Loc) :
+    let x := Value.loc p
+    let T := (Group.one Heap.emp).union (Group.one (Heap.cell b (.bool true)))
+    ¬ Triple (Sep (Atom (pt x w)) (· = T)) (probe x) (Lower (Sep Q (· = T))) := by
+  intro x
+  let a := prefer (fun _ : Heap Loc => b)
+  apply marker_no_common pb w (.loc b) (probe x) a Q
+  intro l _ g run
+  let h := (Heap.cell p w).join l
+  have old : h.get p = some w := by simp [h,Heap.join]
+  obtain ⟨d,m,n⟩ := (probe_eval old a _).mp run
+  cases Option.some.inj n
+  rw [Heap.get_other _ _ pb.symm,Heap.get_put]
+  constructor
+  · intro free
+    rw [(prefer_free (pick := fun _ => b) free d).mp m]
+  · intro same
+    cases Option.some.inj same
+    exact a.clear m
 
 end
 end CSL.Cmd
