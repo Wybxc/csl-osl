@@ -8,39 +8,67 @@ namespace CSL.Cmd
 noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {d : Loc}
 
+/-- A pure address renaming and the very same renaming with
+a fixed frame. The frame contents can point anywhere. -/
+theorem Embedding.reserve {xs : List Loc} (f : Heap Loc)
+    (free : ∀ p ∈ xs, f.get p = none) :
+    ∃ s t : Embedding Loc, (∀ x ∈ xs, s.loc x = x) ∧ s.heap Heap.emp = Heap.emp ∧
+      (∀ x, f.get (s.loc x) = none) ∧ t.loc = s.loc ∧
+      (∀ h, (s.heap h).disj f) ∧ ∀ h, t.heap h = (s.heap h).join f := by
+  classical
+  obtain ⟨t,fix,place,keep⟩ := Embedding.beside xs f free
+  have off (x) : f.get (t.loc x) = none := by
+    cases e : f.get (t.loc x) with
+    | none => rfl
+    | some v =>
+      have impossible := keep Heap.emp _ _ e
+      simp at impossible
+  let strip := fun h => (⟨fun p => if f.get p = none then (t.heap h).get p else none,by
+    obtain ⟨ys,ok⟩ := (t.heap h).finite
+    exact ⟨ys,fun p i => by simp [ok p i]⟩⟩ : Heap Loc)
+  have get (h p) : (strip h).get (t.loc p) = (h.get p).map (Value.mapLoc t.loc) :=
+    (ite_eq_left (off p)).trans (t.get h p)
+  have put (h p v) :
+      strip (h.put p v) = (strip h).put (t.loc p) (v.map (Value.mapLoc t.loc)) := by
+    apply Heap.ext
+    intro y
+    by_cases e : y = t.loc p
+    · subst y; rw [get,Heap.get_put,Heap.get_put]
+    · rw [Heap.get_other _ _ e]
+      simp only [strip,t.put,Heap.get_other _ _ e]
+  refine ⟨⟨t.loc,t.inj,strip,get,put⟩,t,fix,?_,off,rfl,?_,?_⟩
+  · have emp : t.heap Heap.emp = f := by
+      rw [place _ (by intro p u i; cases i),Heap.emp_join]
+    apply Heap.ext
+    intro p
+    change (if f.get p = none then (t.heap Heap.emp).get p else none) = none
+    rw [emp]
+    split <;> first | assumption | rfl
+  · intro h p
+    by_cases u : f.get p = none
+    · exact .inr u
+    exact .inl (ite_eq_right u)
+  · intro h
+    apply Heap.ext
+    intro p
+    change (t.heap h).get p =
+      (if f.get p = none then (t.heap h).get p else none).or (f.get p)
+    cases e : f.get p with
+    | none => cases (t.heap h).get p <;> rfl
+    | some v => exact keep _ _ _ e
+
 /-- Reserve an address for the caller without adding any cell.
 The key left out of the image can itself occur in the old data. -/
 theorem Embedding.omit_key {xs : List Loc} (free : d ∉ xs) :
     ∃ s : Embedding Loc, (∀ x ∈ xs, s.loc x = x) ∧
       (∀ y, s.loc y ≠ d) ∧ s.heap Heap.emp = Heap.emp := by
-  obtain ⟨s,fix,place,keep⟩ := Embedding.beside xs (Heap.cell d .unit)
+  obtain ⟨s,_,fix,empty,off,_⟩ := Embedding.reserve (xs := xs) (Heap.cell d .unit)
     (fun p m => Heap.get_other _ _ (fun e => free (e ▸ m)))
-  have away (y) : s.loc y ≠ d := by
-    intro e
-    have x := s.get Heap.emp y
-    rw [e,keep _ _ _ (Heap.get_cell ..)] at x
-    cases x
-  let move := fun h => (s.heap h).put d none
-  have read (h p) : (move h).get (s.loc p) = (h.get p).map (Value.mapLoc s.loc) :=
-    (Heap.get_other _ _ (away p)).trans (s.get h p)
-  have write (h p v) :
-      move (h.put p v) = (move h).put (s.loc p) (v.map (Value.mapLoc s.loc)) := by
-    unfold move
-    rw [s.put]
-    apply Heap.ext
-    intro x
-    by_cases e : x = d
-    · subst x
-      simp [Heap.get_other _ _ (away p).symm]
-    by_cases w : x = s.loc p
-    · subst x
-      rw [Heap.get_other _ _ (away p),Heap.get_put,Heap.get_put]
-    simp only [Heap.get_other _ _ e,Heap.get_other _ _ w]
-  have emp : move Heap.emp = Heap.emp := by
-    have localData : within xs Heap.emp := by intro x v i; cases i
-    unfold move
-    rw [place _ localData,Heap.emp_join,Heap.cell,Heap.put_put,Heap.put_same (Heap.get_emp _)]
-  exact ⟨⟨s.loc,s.inj,move,read,write⟩,fix,away,emp⟩
+  refine ⟨s,fix,?_,empty⟩
+  intro y e
+  have u := off y
+  rw [e,Heap.get_cell] at u
+  contradiction
 
 omit [InfiniteLoc Loc] in
 private theorem moved_data {f : Loc → Loc} (away : ∀ p, f p ≠ d) (v : Value Loc) :

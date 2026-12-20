@@ -69,18 +69,22 @@ end Permutation
 
 variable [InfiniteLoc Loc] {P Q A B : HCtx Loc} {c : (Fin n → Loc) → Cmd Loc}
 
-/-- To recover a local contract it suffices to transport the input and
-reflect the output on images. The policy of every actual row travels
-with it. No inverse or surjectivity on policies is used. -/
-theorem Source.pull (src : Source c) (s : Embedding Loc) (ι : Fin n → Loc)
-    (pre : ∀ r, P r → A (r.image s.heap)) (post : ∀ r, B (r.image s.heap) → Q r)
-    (t : Triple A (c (s.loc ∘ ι)) B) : Triple P (c ι) Q := by
+/-- Transform one whole execution family. Input and output heap
+maps can differ, for example when a caller resets its private cell.
+There is one matching policy per input occurrence for the entire run. -/
+theorem Triple.pull_image {f k : Cmd Loc} (t : Triple A k B)
+    (input output : Heap Loc → Heap Loc)
+    (pre : ∀ r, P r → A (r.image input)) (post : ∀ r, B (r.image output) → Q r)
+    (matchRun : ∀ h a, ∃ b, ∀ z, k (input h) b z ↔ ∃ w, f h a w ∧ z = w.map output) :
+    Triple P f Q := by
+  obtain ⟨policy,step⟩ := Classical.axiomOfChoice (fun p : Heap Loc × Allocator Loc =>
+    matchRun p.1 p.2)
   rintro X ⟨r,m,p⟩
   let Y : Collect Loc (Heap Loc) := fun b z =>
-    ∃ a h, X a (some h) ∧ b = s.policy a ∧ z = some (s.heap h)
-  have move {h a} (x : X a (some h)) : Y (s.policy a) (some (s.heap h)) :=
+    ∃ a h, X a (some h) ∧ b = policy (h,a) ∧ z = some (input h)
+  have move {h a} (x : X a (some h)) : Y (policy (h,a)) (some (input h)) :=
     ⟨a,h,x,rfl,rfl⟩
-  have input : Sees Y (r.image s.heap) := by
+  have initial : Sees Y (r.image input) := by
     constructor
     · rintro ⟨_,_,_,_,_,e⟩; cases e
     · intro g
@@ -90,26 +94,35 @@ theorem Source.pull (src : Source c) (s : Embedding Loc) (ι : Fin n → Loc)
       · rintro ⟨h,v,rfl⟩
         obtain ⟨a,x⟩ := origin m v
         exact ⟨_,move x⟩
-  obtain ⟨u,out,q⟩ := t.run input (pre r p)
-  let ok := fun g => ∃ a h, X a (some h) ∧ c ι h a (some g)
-  have exactImage (y : Heap Loc) : u.has y ↔ ∃ g, ok g ∧ y = s.heap g := by
+  obtain ⟨u,out,q⟩ := t.run initial (pre r p)
+  let ok := fun g => ∃ a h, X a (some h) ∧ f h a (some g)
+  have exactImage (y : Heap Loc) : u.has y ↔ ∃ g, ok g ∧ y = output g := by
     rw [exit_iff out]
     constructor
     · rintro ⟨b,z,⟨a,h,x,rfl,k⟩,o⟩
       cases Option.some.inj k
-      obtain ⟨(_|g),v,e⟩ := (src.embed s ι h a _).mp o
+      obtain ⟨(_|g),v,e⟩ := (step (h,a) _).mp o
       · cases e
       exact ⟨g,⟨a,h,x,v⟩,Option.some.inj e⟩
     · rintro ⟨g,⟨a,h,x,v⟩,rfl⟩
-      exact ⟨_,_,move x,(src.embed s ι h a _).mpr ⟨_,v,rfl⟩⟩
+      exact ⟨_,_,move x,(step (h,a) _).mpr ⟨_,v,rfl⟩⟩
   obtain ⟨y,k⟩ := u.live
   obtain ⟨g,v,_⟩ := (exactImage y).mp k
   let localOut : Group (Heap Loc) := ⟨ok,g,v⟩
   refine ⟨localOut,sees_extend m ?_ (fun _ => Iff.rfl),post localOut ?_⟩
   · intro a h x bad
-    exact step_safe out (move x) ((src.embed s ι h a none).mpr ⟨none,bad,rfl⟩)
-  · have eq : u = localOut.image s.heap := Group.ext exactImage
+    exact step_safe out (move x) ((step (h,a) none).mpr ⟨none,bad,rfl⟩)
+  · have eq : u = localOut.image output := Group.ext exactImage
     rwa [← eq]
+
+/-- To recover a local contract it suffices to transport the input and
+reflect the output on images. The policy of every actual row travels
+with it. No inverse or surjectivity on policies is used. -/
+theorem Source.pull (src : Source c) (s : Embedding Loc) (ι : Fin n → Loc)
+    (pre : ∀ r, P r → A (r.image s.heap)) (post : ∀ r, B (r.image s.heap) → Q r)
+    (t : Triple A (c (s.loc ∘ ι)) B) : Triple P (c ι) Q := by
+  apply Triple.pull_image t s.heap s.heap pre post
+  exact fun h a => ⟨s.policy a,src.embed s ι h a⟩
 
 private theorem pull_contract (src : Source c) (s : Permutation Loc) (ι : Fin n → Loc)
     (pre : ∀ r, P r ↔ A (r.image s.heap)) (post : ∀ r, Q r ↔ B (r.image s.heap))

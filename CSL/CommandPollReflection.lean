@@ -10,20 +10,6 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {h : Heap Loc} {v : Value Loc}
   {F : HProp Loc} {s : Embedding Loc} {p : Loc}
 
-/-- Invert a points-to assertion at a fixed entry. Other cells
-remain in the image, as described by the residual assertion. -/
-theorem Embedding.pull_cell (fix : s.loc p = p)
-    (m : hsep (pt (.loc p) v) F (s.heap h)) :
-    ∃ w, v = w.mapLoc s.loc ∧
-      hsep (pt (.loc p) w) (fun g => F (s.heap g)) h := by
-  obtain ⟨g,free,good,eq⟩ := (cell_split p).mp m
-  have e := s.get h p
-  rw [fix,eq,Heap.get_put] at e
-  obtain ⟨w,old,rfl⟩ := Option.map_eq_some_iff.mp e.symm
-  refine ⟨w,rfl,(cell_split p).mpr ⟨h.put p none,Heap.get_put ..,?_,?_⟩⟩
-  · simpa only [s.put,Option.map_none,fix,eq,Heap.put_put,Heap.put_same free]
-  · rw [Heap.put_put,Heap.put_same old]
-
 namespace Poll
 
 private theorem slots {q d : Loc} {x y : Value Loc}

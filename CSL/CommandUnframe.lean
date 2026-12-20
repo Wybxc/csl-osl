@@ -11,6 +11,21 @@ noncomputable section
 variable {Loc : Type} [InfiniteLoc Loc] {n : Nat} {c : (Fin n → Loc) → Cmd Loc}
   {P Q : HCtx Loc} {F : HProp Loc} {xs : List Loc}
 
+/-- Invert a points-to assertion at a mapped address. Other cells
+remain in the image, as described by the residual assertion. -/
+theorem Embedding.pull_cell {h : Heap Loc} {v : Value Loc} {s : Embedding Loc} {p q : Loc}
+    (fix : s.loc p = q)
+    (m : hsep (pt (.loc q) v) F (s.heap h)) :
+    ∃ w, v = w.mapLoc s.loc ∧
+      hsep (pt (.loc p) w) (fun g => F (s.heap g)) h := by
+  obtain ⟨g,free,good,eq⟩ := (cell_split q).mp m
+  have e := s.get h p
+  rw [fix,eq,Heap.get_put] at e
+  obtain ⟨w,old,rfl⟩ := Option.map_eq_some_iff.mp e.symm
+  refine ⟨w,rfl,(cell_split p).mpr ⟨h.put p none,Heap.get_put ..,?_,?_⟩⟩
+  · simpa only [s.put,Option.map_none,fix,eq,Heap.put_put,Heap.put_same free]
+  · rw [Heap.put_put,Heap.put_same old]
+
 theorem within.cell {p : Loc} {w : Value Loc} {h : Heap Loc}
     (key : p ∈ xs) (val : Literal w) (cell : pt (.loc p) w h) : within xs h := by
   rw [pt_loc] at cell

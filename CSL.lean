@@ -141,6 +141,8 @@ import CSL.CommandVetoRange
 import CSL.CommandAuditWait
 import CSL.CommandLogInclusion
 import CSL.CommandPrivateInput
+import CSL.CommandPrivateFrame
+import CSL.CommandPrivateCall
 import CSL.CommandVetoTest
 import CSL.CommandVetoLink
 import CSL.CommandVetoBoundary

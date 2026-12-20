@@ -58,6 +58,29 @@ private theorem opened (vacant : h.get d = none) (free : h.get t = none)
     rw [Heap.get_other _ _ i,Heap.get_other _ _ i,Heap.get_other _ _ e]
   rw [erase]
 
+/-- At entry t is free. While the newly acquired cell is held,
+the original entry cannot recur. Force exactly t at entry while
+preserving the full policy restricted beside the two cells. -/
+theorem open_preserving (vacant : h.get d = none) (free : h.get t = none)
+    (dt : d ≠ t) (old w : Value Loc) (a : Allocator Loc) :
+    let f := (Heap.cell t w).join (Heap.cell d (.loc t))
+    ∃ b, (∀ z, alloc (val (.loc d)) (val w) (h.join (Heap.cell d old)) b z ↔
+      z = some (h.join f)) ∧ b.down f = a.down f := by
+  intro f
+  have fresh : (h.join (Heap.cell d old)).get t = none := by
+    rw [add_cell vacant,Heap.get_other _ _ dt.symm,free]
+  obtain ⟨b,only,same⟩ := offer_at fresh a
+  refine ⟨b,?_,same _ ?_⟩
+  · unfold f
+    rw [← Heap.join_assoc]
+    exact opened vacant free dt w b only
+  intro g cut eq
+  have present : (g.join f).get t = some w := by
+    rw [Heap.join_comm cut]
+    exact Heap.join_owned (Heap.join_owned (Heap.get_cell ..))
+  rw [eq,fresh] at present
+  contradiction
+
 private theorem replay_install {A : Loc → Prop}
     (test : Triple (Resource (pt (.loc d) old) P)
       (alloc (val (.loc d)) (val w) ;; k) R)
